@@ -1,0 +1,26 @@
+import crypto from 'node:crypto'
+import { env } from '../config/env.js'
+import { createPasswordReset, clearAuthCookies, loginUser, registerUser, resetPassword, revokeSession, rotateRefreshToken, setAuthCookies } from '../services/authService.js'
+import { asyncHandler } from '../utils/asyncHandler.js'
+import { sendSuccess, toPublicId } from '../utils/apiResponse.js'
+import { sendPasswordResetMail } from '../services/mailService.js'
+
+function completeAuth(response, result, message, statusCode = 200) {
+  setAuthCookies(response, result.accessToken, result.refreshToken)
+  if (env.cookieSameSite === 'none') response.cookie('csrfToken', crypto.randomBytes(24).toString('hex'), { httpOnly: false, secure: env.cookieSecure, sameSite: env.cookieSameSite, path: '/' })
+  return sendSuccess(response, { statusCode, message, data: { user: toPublicId(result.user) } })
+}
+
+export const register = asyncHandler(async (request, response) => completeAuth(response, await registerUser(request.body, request), 'Account created successfully', 201))
+export const login = asyncHandler(async (request, response) => completeAuth(response, await loginUser(request.body, request), 'Signed in successfully'))
+export const refresh = asyncHandler(async (request, response) => completeAuth(response, await rotateRefreshToken(request.cookies.refreshToken || request.body?.refreshToken, request), 'Session refreshed'))
+export const logout = asyncHandler(async (request, response) => { await revokeSession(request.auth?.sessionId); clearAuthCookies(response); return sendSuccess(response, { message: 'Signed out successfully' }) })
+export const me = asyncHandler(async (request, response) => sendSuccess(response, { data: toPublicId(request.user) }))
+export const forgotPassword = asyncHandler(async (request, response) => {
+  const result = await createPasswordReset(request.body.email)
+  if (result) await sendPasswordResetMail(result.user, result.token)
+  const data = !env.isProduction && result ? { developmentResetToken: result.token } : null
+  return sendSuccess(response, { message: 'If an account exists, password reset instructions will be sent.', data })
+})
+export const completePasswordReset = asyncHandler(async (request, response) => { await resetPassword(request.body.token, request.body.password); clearAuthCookies(response); return sendSuccess(response, { message: 'Password reset successfully' }) })
+

@@ -1,0 +1,27 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { CalendarDays, FilePlus2, PackageOpen, Plus, SearchX, Store, Trash2, Users } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { toast } from 'sonner'
+import { Button, EmptyState, Modal, PageHeader, SearchField, StatusBadge } from '../../components/ui'
+import { resourceRow, resourceService } from '../../services/resourceService'
+
+const config = {
+  events: ['Expo management', 'Expos', 'expo', CalendarDays, '/admin/events/create'], applications: ['Exhibitor pipeline', 'Applications', 'application', FilePlus2], exhibitors: ['Participation network', 'Exhibitors', 'exhibitor', Store], attendees: ['Registration operations', 'Attendees', 'attendee', Users], products: ['Company catalogue', 'Products and services', 'product or service', PackageOpen], staff: ['Booth operations', 'Booth staff', 'staff member', Users], registrations: ['Your participation', 'My registrations', 'registration', CalendarDays], applicationsMine: ['Participation pipeline', 'My applications', 'application', FilePlus2], booths: ['Spatial participation', 'My booths', 'booth', Store],
+}
+
+export function ResourcePage({ type, role = 'admin' }) {
+  const client = useQueryClient()
+  const [query, setQuery] = useState('')
+  const [status, setStatus] = useState('all')
+  const [modalOpen, setModalOpen] = useState(false)
+  const [eyebrow, title, singular, , createPath] = config[type]
+  const resourceQuery = useQuery({ queryKey: ['resources', type], queryFn: () => resourceService.list(type, { limit: 100 }) })
+  const rows = (resourceQuery.data?.data || []).map((item) => resourceRow(type, item))
+  const filtered = useMemo(() => rows.filter((row) => `${row.primary} ${row.secondary} ${row.meta}`.toLowerCase().includes(query.toLowerCase()) && (status === 'all' || row.status === status)), [rows, query, status])
+  const create = useMutation({ mutationFn: (form) => { const values = Object.fromEntries(new FormData(form)); const payload = type === 'staff' ? { fullName: values.name, designation: values.secondary } : { name: values.name, description: values.secondary, type: 'product' }; return resourceService.create(type, payload) }, onSuccess: () => { client.invalidateQueries({ queryKey: ['resources', type] }); setModalOpen(false); toast.success(`${singular} created`) }, onError: (error) => toast.error(error.message) })
+  const remove = useMutation({ mutationFn: (id) => resourceService.remove(type, id), onSuccess: () => { client.invalidateQueries({ queryKey: ['resources', type] }); toast.success(`${singular} removed`) }, onError: (error) => toast.error(error.message) })
+  const rowLink = (row) => type === 'events' ? `/admin/events/${row.id}` : type === 'applications' ? `/admin/applications/${row.id}` : type === 'applicationsMine' ? `/exhibitor/applications/${row.id}` : null
+  const canCreate = ['products', 'staff'].includes(type)
+  return <div className="dashboard-page"><PageHeader eyebrow={eyebrow} title={title} description="Live authorized records from the EventSphere API." actions={createPath ? <Link className="button button--primary" to={createPath}><Plus size={16} /> Create {singular}</Link> : canCreate ? <Button onClick={() => setModalOpen(true)}><Plus size={16} /> Add {singular}</Button> : null} /><section className="resource-panel"><div className="resource-toolbar"><SearchField value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`Search ${title.toLowerCase()}`} /><label><span className="sr-only">Filter by status</span><select value={status} onChange={(event) => setStatus(event.target.value)}><option value="all">All statuses</option>{[...new Set(rows.map((row) => row.status))].map((item) => <option key={item}>{item}</option>)}</select></label></div>{filtered.length ? <div className="resource-list">{filtered.map((row) => <article key={row.id}><span className="avatar avatar--square">{row.primary.slice(0, 2).toUpperCase()}</span><div className="resource-list__primary"><strong>{row.primary}</strong><small>{row.secondary}</small></div><span className="resource-list__context">{row.meta}</span><StatusBadge status={row.status} /><span className="mono resource-list__id">{row.id}</span><div className="resource-list__actions">{rowLink(row) && <Link className="button button--ghost button--sm" to={rowLink(row)}>View</Link>}{role !== 'attendee' && ['products', 'staff'].includes(type) && <button className="icon-button icon-button--danger" type="button" onClick={() => remove.mutate(row.id)} aria-label={`Remove ${row.primary}`}><Trash2 size={17} /></button>}</div></article>)}</div> : !resourceQuery.isLoading && <EmptyState icon={SearchX} title={`No ${title.toLowerCase()} found`} description="No authorized records match the current filters." />}</section><Modal open={modalOpen} onClose={() => setModalOpen(false)} title={`Add ${singular}`} description="This record will be saved to the live database." footer={<><Button variant="ghost" onClick={() => setModalOpen(false)}>Cancel</Button><Button type="submit" form="live-resource-create">Create record</Button></>}><form id="live-resource-create" className="stacked-form" onSubmit={(event) => { event.preventDefault(); create.mutate(event.currentTarget) }}><label><span>Name</span><input name="name" required /></label><label><span>Context</span><input name="secondary" /></label></form></Modal></div>
+}

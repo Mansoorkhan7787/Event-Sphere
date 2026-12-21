@@ -1,0 +1,14 @@
+node_modules/
+.env
+storage/uploads/*
+!storage/uploads/.gitkeep
+coverage/
+.env
+.env.*
+!.env.example
+coverage/
+logs/
+uploads/
+tmp/
+*.log
+

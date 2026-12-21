@@ -1,0 +1,48 @@
+{
+  "name": "eventsphere-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "EventSphere Management Node.js, Express and MongoDB API",
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "lint": "oxlint src tests",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:load": "node scripts/load-test.mjs",
+    "seed": "node src/seeds/seed.js",
+    "check": "npm run lint && npm test"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@socket.io/mongo-adapter": "^0.4.0",
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.4",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.6",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
+    "socket.io": "^4.8.4",
+    "swagger-ui-express": "^5.0.1",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^5.1.2",
+    "oxlint": "^1.97.0",
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
+  }
+}

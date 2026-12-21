@@ -1,0 +1,145 @@
+.auth-layout {
+  overflow-x: clip;
+}
+
+.auth-layout > main {
+  min-width: 0;
+}
+
+/* Public header: keep the brand, navigation, and actions in one deliberate frame. */
+.public-nav {
+  height: 92px;
+  padding-inline: max(32px, calc((100vw - 1680px) / 2));
+  grid-template-columns: minmax(220px, 1fr) auto minmax(300px, 1fr);
+  column-gap: clamp(32px, 3vw, 72px);
+}
+
+.public-nav .brand,
+.public-nav__actions,
+.public-nav__links a,
+.public-nav .button {
+  white-space: nowrap;
+}
+
+.public-nav__links {
+  gap: clamp(28px, 2.2vw, 44px);
+}
+
+.public-nav__links a {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.public-nav__links a.active::after {
+  bottom: -36px;
+}
+
+.public-nav__actions {
+  min-width: max-content;
+  gap: 12px;
+}
+
+.public-nav__actions .icon-button,
+.public-nav__actions .button {
+  min-height: 44px;
+}
+
+.public-nav__actions .icon-button {
+  width: 44px;
+  height: 44px;
+}
+
+/* Protect the hero copy from the navigation on short, wide screens. */
+.hero-section {
+  min-height: 940px;
+  height: max(100svh, 940px);
+  max-height: none;
+  padding-top: 124px;
+}
+
+.hero-section__content {
+  width: min(760px, 56vw);
+  margin-bottom: clamp(70px, 8vh, 104px);
+}
+
+.hero-kicker {
+  margin-bottom: 28px;
+  line-height: 1.45;
+}
+
+.hero-section h1 {
+  max-width: 820px;
+  margin-bottom: 28px;
+  font-size: clamp(52px, 5.2vw, 82px);
+  line-height: 1.02;
+  letter-spacing: -.05em;
+  text-wrap: balance;
+}
+
+@media (max-width: 1180px) {
+  .public-nav {
+    height: 82px;
+    padding-inline: 24px;
+    grid-template-columns: 1fr auto;
+    column-gap: 20px;
+  }
+
+  .public-nav__links {
+    top: 74px;
+  }
+
+  .hero-section {
+    min-height: 880px;
+    height: max(100svh, 880px);
+    padding-top: 108px;
+  }
+
+  .hero-section__content {
+    width: min(720px, calc(100% - 48px));
+    margin-bottom: 70px;
+  }
+}
+
+@media (max-width: 640px) {
+  .public-nav {
+    height: 72px;
+    padding-inline: 18px;
+    column-gap: 14px;
+  }
+
+  .public-nav__actions {
+    gap: 8px;
+  }
+
+  .public-nav__actions .icon-button {
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+  }
+
+  .public-nav__links {
+    top: 64px;
+  }
+
+  .hero-section {
+    min-height: 780px;
+    height: max(100svh, 780px);
+    padding-top: 92px;
+  }
+
+  .hero-section__content {
+    width: auto;
+    margin: 0 20px 50px;
+  }
+
+  .hero-kicker {
+    margin-bottom: 20px;
+  }
+
+  .hero-section h1 {
+    margin-bottom: 24px;
+    font-size: clamp(42px, 12vw, 58px);
+    line-height: 1.01;
+    letter-spacing: -.045em;
+  }
+}

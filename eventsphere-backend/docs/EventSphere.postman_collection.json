@@ -1,0 +1,11 @@
+{
+  "info": { "name": "EventSphere API", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
+  "variable": [{ "key": "baseUrl", "value": "http://localhost:5000/api/v1" }],
+  "item": [
+    { "name": "Health", "request": { "method": "GET", "url": "http://localhost:5000/health" } },
+    { "name": "Register", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"fullName\":\"Test Attendee\",\"email\":\"attendee@example.com\",\"password\":\"StrongPassword123!\",\"role\":\"attendee\"}" }, "url": "{{baseUrl}}/auth/register" } },
+    { "name": "Login", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"email\":\"attendee@example.com\",\"password\":\"StrongPassword123!\"}" }, "url": "{{baseUrl}}/auth/login" } },
+    { "name": "List expos", "request": { "method": "GET", "url": "{{baseUrl}}/events" } },
+    { "name": "My notifications", "request": { "method": "GET", "url": "{{baseUrl}}/notifications" } }
+  ]
+}

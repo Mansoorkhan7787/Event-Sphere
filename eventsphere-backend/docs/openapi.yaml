@@ -1,0 +1,152 @@
+openapi: 3.1.0
+info:
+  title: EventSphere API
+  version: 1.0.0
+  description: Authenticated REST and real-time backend for EventSphere.
+servers:
+  - url: http://localhost:5000/api/v1
+paths:
+  /auth/register:
+    post:
+      summary: Register an attendee or exhibitor
+      responses:
+        '201': { description: Account created }
+        '422': { description: Validation failed }
+  /auth/login:
+    post:
+      summary: Sign in and set secure session cookies
+      responses:
+        '200': { description: Signed in }
+        '401': { description: Invalid credentials }
+  /auth/me:
+    get:
+      summary: Return the authenticated user
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200': { description: Current user }
+  /auth/forgot-password:
+    post:
+      summary: Request a password reset without revealing account existence
+      responses: { '200': { description: Request accepted } }
+  /auth/reset-password:
+    post:
+      summary: Complete a password reset with a one-time token
+      responses: { '200': { description: Password reset }, '401': { description: Token invalid or expired } }
+  /users/me:
+    patch:
+      summary: Update the authenticated user's profile
+      security: [{ cookieAuth: [] }]
+      responses: { '200': { description: Profile updated } }
+  /users/me/preferences:
+    patch:
+      summary: Update account preferences
+      security: [{ cookieAuth: [] }]
+      responses: { '200': { description: Preferences updated } }
+  /users/me/password:
+    patch:
+      summary: Change password and revoke other sessions
+      security: [{ cookieAuth: [] }]
+      responses: { '200': { description: Password changed }, '401': { description: Current password incorrect } }
+  /events:
+    get:
+      summary: List expos
+      responses: { '200': { description: Paginated expos } }
+    post:
+      summary: Create an expo (admin)
+      security: [{ cookieAuth: [] }]
+      responses: { '201': { description: Expo created } }
+  /applications/submit:
+    post:
+      summary: Submit exhibitor application
+      security: [{ cookieAuth: [] }]
+      responses: { '201': { description: Application submitted } }
+  /applications/{id}/review:
+    patch:
+      summary: Approve or reject an application (admin)
+      security: [{ cookieAuth: [] }]
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { description: Application reviewed } }
+  /booth-reservations/reserve:
+    post:
+      summary: Atomically reserve an available booth
+      security: [{ cookieAuth: [] }]
+      responses: { '201': { description: Booth reserved }, '409': { description: Booth unavailable } }
+  /registrations/events/{expoId}:
+    post:
+      summary: Capacity-safe attendee registration
+      security: [{ cookieAuth: [] }]
+      parameters: [{ in: path, name: expoId, required: true, schema: { type: string } }]
+      responses: { '201': { description: Registered }, '409': { description: Closed or full } }
+  /registrations/sessions/{sessionId}:
+    post:
+      summary: Register an attendee for a scheduled session
+      security: [{ cookieAuth: [] }]
+      parameters: [{ in: path, name: sessionId, required: true, schema: { type: string } }]
+      responses: { '201': { description: Session registration created } }
+  /bookmarks/{sessionId}/toggle:
+    post:
+      summary: Add or remove a session bookmark
+      security: [{ cookieAuth: [] }]
+      parameters: [{ in: path, name: sessionId, required: true, schema: { type: string } }]
+      responses: { '200': { description: Bookmark state changed } }
+  /analytics/expos/{expoId}/summary:
+    get:
+      summary: Return recorded expo analytics (admin)
+      security: [{ cookieAuth: [] }]
+      parameters: [{ in: path, name: expoId, required: true, schema: { type: string } }]
+      responses: { '200': { description: Analytics summary } }
+  /analytics/expos/{expoId}/report.csv:
+    get:
+      summary: Download recorded expo analytics as CSV (admin)
+      security: [{ cookieAuth: [] }]
+      parameters: [{ in: path, name: expoId, required: true, schema: { type: string } }]
+      responses: { '200': { description: CSV analytics report } }
+  /analytics/booths/{boothId}/visit:
+    post:
+      summary: Record a registered attendee booth check-in
+      security: [{ cookieAuth: [] }]
+      parameters: [{ in: path, name: boothId, required: true, schema: { type: string } }]
+      responses: { '201': { description: Booth visit recorded }, '403': { description: Expo registration required } }
+  /profile/me:
+    get:
+      summary: Return the current exhibitor profile
+      security: [{ cookieAuth: [] }]
+      responses: { '200': { description: Exhibitor profile } }
+    put:
+      summary: Create or update the current exhibitor profile
+      security: [{ cookieAuth: [] }]
+      responses: { '200': { description: Exhibitor profile saved } }
+  /feedback:
+    get:
+      summary: List authorized feedback records
+      security: [{ cookieAuth: [] }]
+      responses: { '200': { description: Feedback records } }
+    post:
+      summary: Submit feedback or a support request
+      security: [{ cookieAuth: [] }]
+      responses: { '201': { description: Feedback submitted } }
+  /sessions:
+    get:
+      summary: List event sessions
+      responses: { '200': { description: Sessions } }
+    post:
+      summary: Create a programme session (admin)
+      security: [{ cookieAuth: [] }]
+      responses: { '201': { description: Session created } }
+  /booths:
+    get:
+      summary: List booths and published availability
+      responses: { '200': { description: Booths } }
+  /notifications:
+    get:
+      summary: List the current user's notifications
+      security: [{ cookieAuth: [] }]
+      responses: { '200': { description: Notifications } }
+  /conversations:
+    get:
+      summary: List current user's conversations
+      security: [{ cookieAuth: [] }]
+      responses: { '200': { description: Conversations } }
+components:
+  securitySchemes:
+    cookieAuth: { type: apiKey, in: cookie, name: accessToken }

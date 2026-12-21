@@ -1,0 +1,18 @@
+import { Router } from 'express'
+import { authenticate, authorize } from '../middleware/auth.js'
+import { allocateBooth, analyticsReport, analyticsSummary, cancelExpoRegistration, myProfile, recordBoothVisit, registerForExpo, registerForSession, releaseBooth, reserveBooth, reviewApplication, submitApplication, toggleBookmark, upsertMyProfile } from '../controllers/workflowController.js'
+export const workflowRoutes = Router()
+workflowRoutes.get('/profile/me', authenticate, authorize('exhibitor'), myProfile)
+workflowRoutes.put('/profile/me', authenticate, authorize('exhibitor'), upsertMyProfile)
+workflowRoutes.post('/applications/submit', authenticate, authorize('exhibitor'), submitApplication)
+workflowRoutes.patch('/applications/:id/review', authenticate, authorize('admin'), reviewApplication)
+workflowRoutes.post('/booth-reservations/reserve', authenticate, authorize('exhibitor'), reserveBooth)
+workflowRoutes.patch('/booth-reservations/:id/allocate', authenticate, authorize('admin'), allocateBooth)
+workflowRoutes.patch('/booth-reservations/:id/release', authenticate, authorize('admin', 'exhibitor'), releaseBooth)
+workflowRoutes.post('/registrations/events/:expoId', authenticate, authorize('attendee'), registerForExpo)
+workflowRoutes.delete('/registrations/events/:id', authenticate, authorize('attendee'), cancelExpoRegistration)
+workflowRoutes.post('/registrations/sessions/:sessionId', authenticate, authorize('attendee'), registerForSession)
+workflowRoutes.post('/bookmarks/:sessionId/toggle', authenticate, authorize('attendee'), toggleBookmark)
+workflowRoutes.post('/analytics/booths/:boothId/visit', authenticate, authorize('attendee'), recordBoothVisit)
+workflowRoutes.get('/analytics/expos/:expoId/summary', authenticate, authorize('admin'), analyticsSummary)
+workflowRoutes.get('/analytics/expos/:expoId/report.csv', authenticate, authorize('admin'), analyticsReport)
