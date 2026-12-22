@@ -13,7 +13,7 @@ export function ExhibitorProfilePage() {
   const currentUser = useAppStore((state) => state.currentUser)
   const query = useQuery({ queryKey: ['exhibitor', exhibitorId], queryFn: () => exhibitorService.getById(exhibitorId) })
   const products = useQuery({ queryKey: ['exhibitor-products', exhibitorId], queryFn: () => apiClient.get('/products', { params: { exhibitorId, isPublished: true } }), enabled: !env.useMocks })
-  const inquiry = useMutation({ mutationFn: () => apiClient.post('/conversations', { participantId: query.data.data.userId }), onSuccess: () => navigate(`/${currentUser.role}/messages`), onError: (error) => toast.error(error.message) })
+  const inquiry = useMutation({ mutationFn: () => apiClient.post('/conversations', { participantId: query.data.data.userId }), onSuccess: (result) => navigate(`/${currentUser.role}/messages`, { state: { conversationId: result.data.id } }), onError: (error) => toast.error(error.message) })
   if (query.isLoading) return <div className="route-loader"><span /><p>Loading exhibitor…</p></div>
   const exhibitor = query.data?.data
   if (!exhibitor) return <EmptyState title="Exhibitor not found" description="This profile is unavailable." />

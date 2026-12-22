@@ -20,7 +20,7 @@ apiClient.interceptors.response.use(
       status: error.response?.status || 0,
       message: error.response?.data?.message || error.message || 'Unable to complete the request.',
       errors: error.response?.data?.errors || [],
-      code: error.code,
+      code: error.response?.data?.code || error.code,
     }
     return Promise.reject(normalized)
   },

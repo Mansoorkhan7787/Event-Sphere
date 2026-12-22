@@ -5,6 +5,10 @@ import { logger } from './logger.js'
 
 let ready = false
 
+mongoose.connection.on('connected', () => { ready = true })
+mongoose.connection.on('disconnected', () => { ready = false; logger.warn('MongoDB disconnected') })
+mongoose.connection.on('error', (error) => { logger.error({ err: error }, 'MongoDB connection error') })
+
 export async function connectDatabase() {
   if (!env.mongodbUri) {
     logger.warn('MongoDB is not configured; readiness will remain false')
@@ -28,8 +32,6 @@ export async function connectDatabase() {
   }
   ready = true
   logger.info({ database: env.dbName }, 'MongoDB connected')
-  mongoose.connection.on('disconnected', () => { ready = false; logger.warn('MongoDB disconnected') })
-  mongoose.connection.on('error', (error) => { ready = false; logger.error({ err: error }, 'MongoDB connection error') })
   return true
 }
 

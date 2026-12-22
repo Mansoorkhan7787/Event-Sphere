@@ -1,0 +1,24 @@
+.expo-editor__layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:24px;align-items:start}
+.expo-editor__form{min-width:0}
+.expo-editor__section,.expo-editor__guide{border:1px solid var(--border);border-radius:16px;background:var(--surface);box-shadow:var(--shadow-sm)}
+.expo-editor__section{padding:28px}
+.expo-editor__heading{display:flex;gap:15px;align-items:flex-start;padding-bottom:21px;margin-bottom:22px;border-bottom:1px solid var(--border)}
+.expo-editor__heading>span{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:11px;background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:800}
+.expo-editor__heading h2{margin:0 0 3px;font-size:19px}
+.expo-editor__heading p{margin:0;font-size:13px}
+.expo-editor__fields{display:grid;gap:19px}
+.expo-editor__fields label{display:grid;gap:7px;min-width:0}
+.expo-editor__fields label>span{font-size:13px;font-weight:700;color:var(--text-soft)}
+.expo-editor__fields input,.expo-editor__fields select,.expo-editor__fields textarea{width:100%;min-height:44px;padding:11px 13px;border:1px solid var(--border-strong);border-radius:9px;background:var(--surface);color:var(--text)}
+.expo-editor__fields textarea{resize:vertical;min-height:120px}
+.expo-editor__fields input:focus,.expo-editor__fields select:focus,.expo-editor__fields textarea:focus{border-color:var(--accent);outline:2px solid color-mix(in srgb,var(--accent) 24%,transparent)}
+.expo-editor__guide{padding:24px;position:sticky;top:24px}
+.expo-editor__guide h2{font-size:20px;line-height:1.2;margin-bottom:23px}
+.expo-editor__guide ol{counter-reset:steps;list-style:none;margin:0;padding:0;display:grid;gap:19px}
+.expo-editor__guide li{counter-increment:steps;position:relative;padding-left:38px}
+.expo-editor__guide li:before{content:counter(steps);position:absolute;left:0;top:0;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--surface-2);color:var(--accent);font-size:12px;font-weight:800}
+.expo-editor__guide li strong{font-size:13px}.expo-editor__guide li p{font-size:12px;line-height:1.5;margin:4px 0 0}
+.expo-editor__note{border-top:1px solid var(--border);padding-top:16px;margin:22px 0 0;font-size:12px}
+.expo-editor__error{margin:0;padding:13px 16px;color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;border-radius:9px;font-size:13px}
+@media(max-width:1050px){.expo-editor__layout{grid-template-columns:1fr}.expo-editor__guide{position:static}.expo-editor__guide ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.expo-editor__section{padding:20px}.expo-editor__guide ol{grid-template-columns:1fr}.expo-editor .field-row{grid-template-columns:1fr}.expo-editor .form-actions{position:static}}

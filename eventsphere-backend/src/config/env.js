@@ -10,7 +10,7 @@ const schema = z.object({
   TEST_MONGODB_URI: z.string().optional().default(''),
   DB_NAME: z.string().min(1).default('eventsphere_db'),
   TEST_DB_NAME: z.string().min(1).default('eventsphere_test'),
-  MONGODB_DNS_SERVERS: z.string().optional().default('8.8.8.8,1.1.1.1'),
+  MONGODB_DNS_SERVERS: z.string().optional().default(''),
   SOCKET_MONGO_ADAPTER: booleanString.default('false'),
   FRONTEND_URL: z.string().url().default('http://localhost:5173'),
   JWT_SECRET: z.string().min(32).default('development-only-access-secret-change-me'),

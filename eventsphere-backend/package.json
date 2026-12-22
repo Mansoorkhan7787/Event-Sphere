@@ -14,6 +14,7 @@
     "test:coverage": "vitest run --coverage",
     "test:load": "node scripts/load-test.mjs",
     "seed": "node src/seeds/seed.js",
+    "seed:demo": "node src/seeds/demo.js",
     "check": "npm run lint && npm test"
   },
   "engines": {

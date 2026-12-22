@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { crudController } from '../controllers/crudFactory.js'
 import { authenticate, authorize, optionalAuthenticate } from '../middleware/auth.js'
 import { ExhibitorProfile } from '../models/ExhibitorProfile.js'
+import { Booth } from '../models/Booth.js'
 import { forbidden } from '../errors/AppError.js'
 
 export function resourceRoutes(Model, options) {
@@ -10,6 +11,13 @@ export function resourceRoutes(Model, options) {
   const readAuth = options.publicRead ? optionalAuthenticate : authenticate
   const scopeRead = async (req, _res, next) => {
     try {
+      if (Model.modelName === 'Expo' && req.auth?.role !== 'admin') req.resourceFilter = { status: { $in: ['published', 'ongoing', 'completed'] } }
+      if (Model.modelName === 'Product' && req.auth?.role !== 'admin') {
+        const profile = req.auth?.role === 'exhibitor' ? await ExhibitorProfile.findOne({ userId: req.auth.userId }).select('_id') : null
+        const requested = req.query.exhibitorId
+        req.resourceFilter = profile && (!requested || String(profile._id) === String(requested)) ? { exhibitorId: profile._id } : { isPublished: true }
+        return next()
+      }
       if (!req.auth || req.auth.role === 'admin') return next()
       if (options.ownerField) req.resourceFilter = { [options.ownerField]: req.auth.userId }
       if (options.exhibitorOwned) {
@@ -28,6 +36,10 @@ export function resourceRoutes(Model, options) {
       if (req.params.id) {
         const owned = await Model.exists({ _id: req.params.id, exhibitorId: profile._id })
         if (!owned) throw forbidden('You can only manage your company resources')
+      }
+      if (['Product', 'Staff'].includes(Model.modelName) && req.body.boothId) {
+        const booth = await Booth.exists({ _id: req.body.boothId, allocatedExhibitorId: profile._id, status: 'allocated' })
+        if (!booth) throw forbidden('Select a booth allocated to your company')
       }
       req.body.exhibitorId = profile._id
       next()

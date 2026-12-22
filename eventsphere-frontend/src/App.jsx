@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { useThemeEffect } from './hooks/useThemeEffect'
@@ -7,6 +7,8 @@ import { env } from './config/env'
 import { AuthLayout } from './layouts/AuthLayout'
 import { DashboardLayout } from './layouts/DashboardLayout'
 import { PublicLayout } from './layouts/PublicLayout'
+import { connectSocket } from './sockets/socketClient'
+import { useAppStore } from './stores/useAppStore'
 import './index.css'
 import './styles/public-details.css'
 import './styles/dashboard.css'
@@ -15,6 +17,7 @@ import './styles/responsive.css'
 import './styles/utilities.css'
 import './styles/release-polish.css'
 import './styles/motion-system.css'
+import './styles/expo-editor.css'
 
 const page = (importer, name) => lazy(() => importer().then((module) => ({ default: module[name] })))
 
@@ -40,8 +43,9 @@ const analyticsPages = () => env.useMocks ? import('./pages/dashboard/AnalyticsP
 const AnalyticsPage = page(analyticsPages, 'AnalyticsPage')
 const resourcePages = () => env.useMocks ? import('./pages/dashboard/ResourcePage') : import('./pages/dashboard/LiveResourcePage')
 const ResourcePage = page(resourcePages, 'ResourcePage')
-const MessagesPage = page(() => import('./pages/dashboard/CommunicationPages'), 'MessagesPage')
-const NotificationsPage = page(() => import('./pages/dashboard/CommunicationPages'), 'NotificationsPage')
+const communicationPages = () => env.useMocks ? import('./pages/dashboard/CommunicationPages') : import('./pages/dashboard/LiveCommunicationPages')
+const MessagesPage = page(communicationPages, 'MessagesPage')
+const NotificationsPage = page(communicationPages, 'NotificationsPage')
 const utilityPages = () => env.useMocks ? import('./pages/dashboard/CommunicationPages') : import('./pages/dashboard/LiveUtilityPages')
 const SettingsPage = page(utilityPages, 'SettingsPage')
 const SupportPage = page(utilityPages, 'SupportPage')
@@ -58,6 +62,8 @@ const ErrorPage = page(() => import('./pages/errors/ErrorPages'), 'ErrorPage')
 
 export default function App() {
   useThemeEffect()
+  const currentUserId = useAppStore((state) => state.currentUser?.id)
+  useEffect(() => { if (!env.useMocks && currentUserId) connectSocket() }, [currentUserId])
   return <MotionProvider>
     <Suspense fallback={<div className="route-loader"><span /><p>Preparing your EventSphere view…</p></div>}>
       <Routes>
@@ -107,7 +113,7 @@ export default function App() {
           <Route path="exhibitor/applications" element={<ResourcePage type="applicationsMine" role="exhibitor" />} />
           <Route path="exhibitor/applications/:applicationId" element={<ApplicationDetailPage exhibitorView />} />
           <Route path="exhibitor/events/:eventId/booths" element={<FloorPlanPage mode="exhibitor" />} />
-          <Route path="exhibitor/booths" element={<ResourcePage type="booths" role="exhibitor" />} />
+          <Route path="exhibitor/booths" element={<ResourcePage type={env.useMocks ? 'booths' : 'myBooths'} role="exhibitor" />} />
           <Route path="exhibitor/products" element={<ResourcePage type="products" role="exhibitor" />} />
           <Route path="exhibitor/staff" element={<ResourcePage type="staff" role="exhibitor" />} />
           <Route path="exhibitor/company-profile" element={<SettingsPage company />} />

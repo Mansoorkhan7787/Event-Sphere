@@ -10,6 +10,8 @@ import { EventRegistration, SessionRegistration } from '../models/Registrations.
 import { Bookmark } from '../models/Bookmark.js'
 import { Notification } from '../models/Notification.js'
 import { UploadedFile } from '../models/Technical.js'
+import { Product } from '../models/Product.js'
+import { Staff } from '../models/Staff.js'
 import { AnalyticsEvent } from '../models/AnalyticsEvent.js'
 import { badRequest, conflict, forbidden, notFound } from '../errors/AppError.js'
 import { env } from '../config/env.js'
@@ -61,11 +63,25 @@ export const reserveBooth = asyncHandler(async (req, res) => {
     sendSuccess(res, { statusCode: 201, data: reservation })
   } catch (error) { await Booth.updateOne({ _id: booth._id, status: 'reserved' }, { $set: { status: 'available' } }); throw error }
 })
+export const myBooths = asyncHandler(async (req, res) => {
+  const profile = await ExhibitorProfile.findOne({ userId: req.auth.userId }).select('_id')
+  if (!profile) return sendSuccess(res, { data: [] })
+  const reservations = await BoothReservation.find({ exhibitorId: profile._id, status: { $in: ['pending', 'confirmed'] } }).populate('boothId').sort('-createdAt').limit(100)
+  const data = reservations.filter((item) => item.boothId).map((item) => ({ ...item.boothId.toJSON(), reservationId: item.id, reservationStatus: item.status }))
+  sendSuccess(res, { data })
+})
 export const allocateBooth = asyncHandler(async (req, res) => {
   const reservation = await BoothReservation.findOneAndUpdate({ _id: req.params.id, status: 'pending', expiresAt: { $gt: new Date() } }, { $set: { status: 'confirmed', allocatedAt: new Date(), allocatedBy: req.auth.userId } }, { new: true })
   if (!reservation) throw conflict('Reservation expired or is unavailable', 'RESERVATION_UNAVAILABLE')
   await Booth.updateOne({ _id: reservation.boothId, status: 'reserved' }, { $set: { status: 'allocated', allocatedExhibitorId: reservation.exhibitorId } })
   req.app.get('io')?.emit('resource:changed', { resource: 'Booth', expoId: reservation.expoId })
+  try {
+    const profile = await ExhibitorProfile.findById(reservation.exhibitorId).select('userId')
+    if (profile) {
+      await Notification.create({ userId: profile.userId, title: 'Booth allocated', message: 'Your booth reservation has been approved.', type: 'boothAllocation', relatedEntityId: reservation._id, relatedEntityType: 'BoothReservation' })
+      req.app.get('io')?.to(`user:${profile.userId}`).emit('notification:new', { type: 'boothAllocation' })
+    }
+  } catch (error) { req.log?.error({ err: error }, 'Booth allocation notification could not be saved') }
   sendSuccess(res, { data: reservation })
 })
 export const releaseBooth = asyncHandler(async (req, res) => {
@@ -73,6 +89,10 @@ export const releaseBooth = asyncHandler(async (req, res) => {
   const reservation = await BoothReservation.findOneAndUpdate({ _id: req.params.id, ...ownership, status: { $in: ['pending', 'confirmed'] } }, { $set: { status: 'cancelled', cancelledAt: new Date() } }, { new: true })
   if (!reservation) throw notFound('Active reservation')
   await Booth.updateOne({ _id: reservation.boothId }, { $set: { status: 'available' }, $unset: { allocatedExhibitorId: 1 } })
+  await Promise.all([
+    Product.updateMany({ exhibitorId: reservation.exhibitorId, boothId: reservation.boothId }, { $unset: { boothId: 1 } }),
+    Staff.updateMany({ exhibitorId: reservation.exhibitorId, boothId: reservation.boothId }, { $unset: { boothId: 1 } }),
+  ])
   req.app.get('io')?.emit('resource:changed', { resource: 'Booth', expoId: reservation.expoId })
   sendSuccess(res, { data: reservation })
 })
@@ -81,7 +101,8 @@ export const registerForExpo = asyncHandler(async (req, res) => {
   if (!expo) throw conflict('Expo registration is closed or full', 'EXPO_UNAVAILABLE')
   try {
     const registration = await EventRegistration.create({ expoId: expo._id, attendeeId: req.auth.userId, registrationNumber: `ES-${crypto.randomBytes(5).toString('hex').toUpperCase()}` })
-    await AnalyticsEvent.create({ expoId: expo._id, userId: req.auth.userId, eventType: 'expoViewed', entityId: expo._id, entityType: 'Expo', metadata: { action: 'registered' } })
+    try { await AnalyticsEvent.create({ expoId: expo._id, userId: req.auth.userId, eventType: 'expoViewed', entityId: expo._id, entityType: 'Expo', metadata: { action: 'registered' } }) } catch (error) { req.log?.warn({ err: error }, 'Registration analytics could not be saved') }
+    req.app.get('io')?.emit('resource:changed', { resource: 'EventRegistration', expoId: expo._id })
     sendSuccess(res, { statusCode: 201, data: registration })
   } catch (error) { await Expo.updateOne({ _id: expo._id, registrationCount: { $gt: 0 } }, { $inc: { registrationCount: -1 } }); throw error }
 })

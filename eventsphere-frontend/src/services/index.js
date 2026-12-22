@@ -21,7 +21,7 @@ export const exhibitorService = {
 
 export const sessionService = {
   getByEvent: async (id) => {
-    const response = env.useMocks ? await delay(collection(sessions)) : await apiClient.get('/sessions', { params: { expoId: id } })
+    const response = env.useMocks ? await delay(collection(sessions)) : await apiClient.get('/sessions', { params: { expoId: id, limit: 100 } })
     return { ...response, data: response.data.map((session) => ({ ...session, id: session.id || session._id, type: session.sessionType || session.type, time: session.startTime ? new Date(session.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : session.time, end: session.endTime ? new Date(session.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : session.end, speaker: session.speakers?.map((speaker) => speaker.fullName).join(', ') || session.speaker || 'Speaker TBA', registered: session.registrationCount ?? session.registered ?? 0 })) }
   },
 }
@@ -34,6 +34,7 @@ export const applicationService = {
 }
 
 export const registrationService = {
+  getMyEvents: (expoId) => apiClient.get('/registrations/events', { params: { expoId, status: 'confirmed' } }),
   registerEvent: (payload) => env.useMocks ? delay({ success: true, data: { reference: `ES-${Date.now().toString().slice(-6)}`, ...payload } }, 500) : apiClient.post(`/registrations/events/${payload.expoId}`),
   registerSession: (sessionId) => apiClient.post(`/registrations/sessions/${sessionId}`),
   toggleBookmark: (sessionId, reminderEnabled = true) => apiClient.post(`/bookmarks/${sessionId}/toggle`, { reminderEnabled }),

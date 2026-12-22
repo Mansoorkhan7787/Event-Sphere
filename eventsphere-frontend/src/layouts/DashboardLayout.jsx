@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { apiClient } from '../api/axiosClient'
 import { BarChart3, Bell, Bookmark, Boxes, Building2, CalendarDays, ChevronDown, CircleHelp, ClipboardCheck, Home, LayoutDashboard, LogOut, Menu, MessageSquare, Package, PanelLeftClose, PanelLeftOpen, Settings, Store, TicketCheck, Users, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Link, NavLink, Navigate, useLocation } from 'react-router-dom'
@@ -33,7 +35,9 @@ export function DashboardLayout({ allowedRole }) {
   const toggleSidebar = useAppStore((state) => state.toggleSidebar)
   const logout = useAppStore((state) => state.logout)
   const loginAs = useAppStore((state) => state.loginAs)
-  const unread = useAppStore((state) => state.notifications.filter((item) => !item.read).length)
+  const mockUnread = useAppStore((state) => state.notifications.filter((item) => !item.read).length)
+  const notificationQuery = useQuery({ queryKey: ['notifications'], queryFn: () => apiClient.get('/notifications'), enabled: !env.useMocks && Boolean(currentUser) })
+  const unread = env.useMocks ? mockUnread : (notificationQuery.data?.data || []).filter((item) => !item.isRead).length
   const [mobileOpen, setMobileOpen] = useState(false)
   const items = menu[allowedRole] || []
   const currentLabel = items.find(([, path]) => location.pathname === path)?.[0] || location.pathname.split('/').filter(Boolean).at(-1)?.replaceAll('-', ' ') || 'Overview'

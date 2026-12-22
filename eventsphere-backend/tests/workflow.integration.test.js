@@ -1,0 +1,80 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { randomUUID } from 'node:crypto'
+import bcrypt from 'bcryptjs'
+import mongoose from 'mongoose'
+import request from 'supertest'
+import { createApp } from '../src/app.js'
+import { connectDatabase, disconnectDatabase } from '../src/config/database.js'
+import { env } from '../src/config/env.js'
+import { User } from '../src/models/User.js'
+import { AuthSession } from '../src/models/Technical.js'
+import { Expo } from '../src/models/Expo.js'
+import { Session } from '../src/models/Session.js'
+import { Booth } from '../src/models/Booth.js'
+import { BoothReservation } from '../src/models/BoothReservation.js'
+import { ExhibitorProfile } from '../src/models/ExhibitorProfile.js'
+import { ExhibitorApplication } from '../src/models/ExhibitorApplication.js'
+import { EventRegistration, SessionRegistration } from '../src/models/Registrations.js'
+import { Bookmark } from '../src/models/Bookmark.js'
+import { Notification } from '../src/models/Notification.js'
+import { Conversation, Message } from '../src/models/Messaging.js'
+import { AnalyticsEvent } from '../src/models/AnalyticsEvent.js'
+
+const suite = env.isTest && env.mongodbUri && env.dbName === 'eventsphere_test' ? describe : describe.skip
+suite('event participation workflow', () => {
+  const app = createApp()
+  const userIds = []
+  const conversationIds = []
+  let expoId
+  let sessionId
+  beforeAll(async () => { if (!await connectDatabase()) throw new Error('Test database unavailable') }, 30000)
+  afterAll(async () => {
+    if (mongoose.connection.readyState === 1) {
+      if (conversationIds.length) { await Message.deleteMany({ conversationId: { $in: conversationIds } }); await Conversation.deleteMany({ _id: { $in: conversationIds } }) }
+      if (sessionId) await SessionRegistration.deleteMany({ sessionId })
+      if (userIds.length) { await Bookmark.deleteMany({ userId: { $in: userIds } }); await Notification.deleteMany({ userId: { $in: userIds } }); await AuthSession.deleteMany({ userId: { $in: userIds } }); await ExhibitorProfile.deleteMany({ userId: { $in: userIds } }) }
+      if (expoId) { await BoothReservation.deleteMany({ expoId }); await ExhibitorApplication.deleteMany({ expoId }); await Booth.deleteMany({ expoId }); await Session.deleteMany({ expoId }); await EventRegistration.deleteMany({ expoId }); await AnalyticsEvent.deleteMany({ expoId }); await Expo.deleteOne({ _id: expoId }) }
+      if (userIds.length) await User.deleteMany({ _id: { $in: userIds } })
+    }
+    await disconnectDatabase()
+  }, 30000)
+  it('creates an expo, enrolls users, allocates a booth and delivers messages and notifications', async () => {
+    const id = randomUUID(); const password = 'ValidPass123'
+    const adminEmail = `admin-${id}@example.test`
+    const admin = await User.create({ fullName: 'Test Admin', email: adminEmail, passwordHash: await bcrypt.hash(password, 12), role: 'admin' }); userIds.push(admin.id)
+    const organizer = request.agent(app); const attendee = request.agent(app); const exhibitor = request.agent(app)
+    expect((await organizer.post('/api/v1/auth/login').send({ email: adminEmail, password })).status).toBe(200)
+    for (const [agent, role] of [[attendee, 'attendee'], [exhibitor, 'exhibitor']]) {
+      const result = await agent.post('/api/v1/auth/register').send({ fullName: `Test ${role}`, email: `${role}-${id}@example.test`, password, role, consent: true })
+      expect(result.status).toBe(201); userIds.push(result.body.data.user.id)
+    }
+    const event = await organizer.post('/api/v1/events').send({ organizerId: admin.id, title: 'Test Expo', slug: `test-${id}`, description: 'Test event', category: 'Technology', venue: 'Hall', city: 'Karachi', startDate: '2030-01-10', endDate: '2030-01-11', maxAttendees: 25, status: 'published' })
+    expect(event.status).toBe(201); expoId = event.body.data.id
+    expect((await attendee.post(`/api/v1/registrations/events/${expoId}`)).status).toBe(201)
+    expect((await exhibitor.put('/api/v1/profile/me').send({ companyName: 'Test Company', industry: 'Technology', publicContactEnabled: true })).status).toBe(200)
+    const application = await exhibitor.post('/api/v1/applications/submit').send({ expoId, companyDetails: { companyName: 'Test Company' }, productsDescription: 'Services', documents: [] })
+    expect(application.status).toBe(201)
+    expect((await organizer.patch(`/api/v1/applications/${application.body.data.id}/review`).send({ status: 'approved' })).status).toBe(200)
+    const booth = await organizer.post('/api/v1/booths').send({ expoId, hallId: new mongoose.Types.ObjectId().toString(), boothNumber: 'A1', category: 'Standard', width: 80, height: 60, positionX: 5, positionY: 5 })
+    expect(booth.status).toBe(201)
+    const reserve = await exhibitor.post('/api/v1/booth-reservations/reserve').send({ expoId, boothId: booth.body.data.id })
+    expect(reserve.status).toBe(201)
+    expect((await organizer.patch(`/api/v1/booth-reservations/${reserve.body.data.id}/allocate`)).status).toBe(200)
+    const ownBooths = await exhibitor.get('/api/v1/booths/mine')
+    expect(ownBooths.body.data.some((item) => item.id === booth.body.data.id)).toBe(true)
+    const session = await organizer.post('/api/v1/sessions').send({ expoId, title: 'Test Session', description: 'Session description', sessionType: 'workshop', startTime: '2030-01-10T10:00:00.000Z', endTime: '2030-01-10T11:00:00.000Z', location: 'Room A', capacity: 25, status: 'scheduled' })
+    expect(session.status).toBe(201); sessionId = session.body.data.id
+    expect((await attendee.post(`/api/v1/registrations/sessions/${sessionId}`)).status).toBe(201)
+    expect((await attendee.post(`/api/v1/bookmarks/${sessionId}/toggle`).send({ reminderEnabled: true })).status).toBe(201)
+    expect((await organizer.patch(`/api/v1/sessions/${sessionId}`).send({ location: 'Room B' })).status).toBe(200)
+    const notifications = await attendee.get('/api/v1/notifications')
+    expect(notifications.body.data.some((item) => item.type === 'scheduleUpdate')).toBe(true)
+    const conversation = await attendee.post('/api/v1/conversations').send({ participantId: userIds[2] })
+    expect(conversation.status).toBe(201); conversationIds.push(conversation.body.data.id)
+    expect((await attendee.post(`/api/v1/conversations/${conversation.body.data.id}/messages`).send({ content: 'Test inquiry' })).status).toBe(201)
+    const messages = await exhibitor.get(`/api/v1/conversations/${conversation.body.data.id}/messages`)
+    expect(messages.body.data.some((item) => item.content === 'Test inquiry')).toBe(true)
+    const exhibitorNotifications = await exhibitor.get('/api/v1/notifications')
+    expect(exhibitorNotifications.body.data.some((item) => item.type === 'message')).toBe(true)
+  }, 120000)
+})

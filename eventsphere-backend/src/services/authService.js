@@ -1,7 +1,8 @@
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { env } from '../config/env.js'
-import { conflict, unauthorized } from '../errors/AppError.js'
+import { AppError, conflict, unauthorized } from '../errors/AppError.js'
+import { isDatabaseReady } from '../config/database.js'
 import { User } from '../models/User.js'
 import { AuthSession, PasswordResetToken } from '../models/Technical.js'
 import { hashToken, randomToken } from '../utils/crypto.js'
@@ -48,6 +49,7 @@ export async function registerUser(input, request) {
 }
 
 export async function loginUser(input, request) {
+  if (!isDatabaseReady()) throw new AppError('Database is temporarily unavailable. Please try again shortly.', { statusCode: 503, code: 'DATABASE_UNAVAILABLE' })
   const user = await User.findOne({ email: input.email }).select('+passwordHash')
   if (!user || !user.isActive || !(await bcrypt.compare(input.password, user.passwordHash))) throw unauthorized('Email or password is incorrect')
   return { user, ...(await createSession(user, request)) }

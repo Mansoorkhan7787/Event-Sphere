@@ -5,6 +5,19 @@ import { badRequest, unauthorized } from '../errors/AppError.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { sendSuccess, toPublicId } from '../utils/apiResponse.js'
 
+export const listUsers = asyncHandler(async (req, res) => {
+  const role = req.query.role
+  if (!['attendee', 'exhibitor'].includes(role)) throw badRequest('Select attendee or exhibitor')
+  const page = Math.max(parseInt(req.query.page, 10) || 1, 1)
+  const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 100)
+  const filter = { role }
+  const [data, total] = await Promise.all([
+    User.find(filter).select('fullName email role isActive createdAt').sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit),
+    User.countDocuments(filter),
+  ])
+  sendSuccess(res, { data, pagination: { page, limit, total, pages: Math.ceil(total / limit) } })
+})
+
 export const updateMe = asyncHandler(async (req, res) => {
   const allowed = Object.fromEntries(['fullName', 'phone', 'avatarUrl'].filter((key) => req.body[key] !== undefined).map((key) => [key, req.body[key]]))
   const user = await User.findByIdAndUpdate(req.auth.userId, { $set: allowed }, { new: true, runValidators: true })

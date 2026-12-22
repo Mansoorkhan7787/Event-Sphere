@@ -8,6 +8,7 @@ export function connectSocket() {
     socket.on('resource:changed', () => queryClient.invalidateQueries())
     socket.on('notification:new', () => queryClient.invalidateQueries({ queryKey: ['notifications'] }))
     socket.on('message:new', () => queryClient.invalidateQueries({ queryKey: ['conversations'] }))
+    socket.on('conversation:changed', () => queryClient.invalidateQueries({ queryKey: ['conversations'] }))
   }
   if (!socket.connected) socket.connect()
   return socket

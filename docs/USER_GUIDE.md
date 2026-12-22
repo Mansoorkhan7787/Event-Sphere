@@ -13,6 +13,7 @@ Register as an attendee or exhibitor, then sign in. An administrator account mus
 
 ## Organizer
 
+- To create an event: sign in as an administrator, open **Expos → Create expo**, enter its title, description, category, venue, city and dates, then choose **Draft** or **Published** and select **Create expo**. Open the saved expo to configure its booths, floor plan and schedule. A draft is visible to organizers; publish it when visitors should be able to find it.
 - Create an expo under Expos, enter its dates and venue, then publish it when ready. Open an expo to manage its schedule and floor plan.
 - Add sessions with title, description, topic, type, dates, location, capacity and speakers. Edit or delete sessions from the schedule. Inform registered participants before making material changes.
 - Open the floor plan to add booths or edit their numbered coordinates and dimensions. Review pending reservations and choose Allocate to approve them.
@@ -29,6 +30,8 @@ Browse expos and exhibitor profiles. Register for an expo, then browse its sched
 
 ## Frequently asked questions
 
+**How do I add demo records?** With the backend configured and connected to MongoDB, run `npm run seed:demo` from `eventsphere-backend`. This adds clearly marked demo expos and sample participation records; existing account passwords and existing record fields are preserved. Demo records affect dashboard totals and should only be used in a database where test data is appropriate. Open `[DEMO] Technology Expo` under the admin's Expos list to explore its configuration. The attendee and exhibitor demo accounts use the credentials provided by the operator; the seed does not change existing passwords.
+
 **Why can I not reserve a booth?** Your exhibitor profile and an approved application for that expo are required, and the booth must still be available.
 
 **Why is a session unavailable?** Its status or capacity may prevent registration. Register for the expo first.
@@ -38,3 +41,11 @@ Browse expos and exhibitor profiles. Register for an expo, then browse its sched
 **Why is my change not saved?** Confirm that mock mode is disabled, the API and MongoDB are running, and your account has permission. Contact an administrator with the error message; do not send passwords or tokens.
 
 **How do I request help with my data?** Submit a support request. The operator should verify your identity and handle access, correction or deletion requests according to its published privacy process and applicable law.
+
+## Live communication and updates
+
+Open Messages, choose a participant and select Start. Organizers can start conversations with active users; other users can contact an organizer. An attendee can also start an inquiry from a consenting exhibitor profile. Exhibitors with approved participation in the same expo can contact each other through eligible profiles. Incoming messages and notifications update through Socket.IO while the user is connected. Notifications can be marked read from the Notifications page.
+
+Organizers can create or update expo schedules and manage booth reservations. Session and event updates notify relevant registered or bookmarked users. Booth allocation notifies the exhibitor. An expo or session with related records cannot be deleted; cancel it instead to preserve related records.
+
+An exhibitor can assign a product or staff member to an allocated booth from Products or Booth staff. Releasing a booth removes those booth assignments. To make a product visible in the directory, select Publish in exhibitor profile.

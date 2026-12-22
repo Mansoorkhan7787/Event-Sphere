@@ -11,7 +11,11 @@ function completeAuth(response, result, message, statusCode = 200) {
   return sendSuccess(response, { statusCode, message, data: { user: toPublicId(result.user) } })
 }
 
-export const register = asyncHandler(async (request, response) => completeAuth(response, await registerUser(request.body, request), 'Account created successfully', 201))
+export const register = asyncHandler(async (request, response) => {
+  const result = await registerUser(request.body, request)
+  request.app.get('io')?.emit('resource:changed', { resource: 'User', action: 'created', role: result.user.role })
+  return completeAuth(response, result, 'Account created successfully', 201)
+})
 export const login = asyncHandler(async (request, response) => completeAuth(response, await loginUser(request.body, request), 'Signed in successfully'))
 export const refresh = asyncHandler(async (request, response) => completeAuth(response, await rotateRefreshToken(request.cookies.refreshToken || request.body?.refreshToken, request), 'Session refreshed'))
 export const logout = asyncHandler(async (request, response) => { await revokeSession(request.auth?.sessionId); clearAuthCookies(response); return sendSuccess(response, { message: 'Signed out successfully' }) })

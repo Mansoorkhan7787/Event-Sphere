@@ -1,6 +1,13 @@
-import { notFound } from '../errors/AppError.js'
+import { badRequest, conflict, notFound } from '../errors/AppError.js'
 import { sendSuccess } from '../utils/apiResponse.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
+import { notifyResourceChange } from '../services/eventNotificationService.js'
+import { Booth } from '../models/Booth.js'
+import { ExhibitorApplication } from '../models/ExhibitorApplication.js'
+import { Session } from '../models/Session.js'
+import { Bookmark } from '../models/Bookmark.js'
+import { EventRegistration, SessionRegistration } from '../models/Registrations.js'
+import { Product } from '../models/Product.js'
 
 const publicProfile = (item, req, Model) => {
   if (Model.modelName !== 'ExhibitorProfile' || req.auth?.role === 'admin' || String(item.userId) === req.auth?.userId) return item
@@ -13,28 +20,55 @@ const publicProfile = (item, req, Model) => {
 
 const safeFilter = (query, allowed = []) => Object.fromEntries(allowed.filter((key) => query[key] !== undefined).map((key) => [key, query[key]]))
 
+async function validateTiming(Model, input, id) {
+  if (!['Expo', 'Session'].includes(Model.modelName)) return
+  const existing = id ? await Model.findById(id) : null
+  if (id && !existing) throw notFound(Model.modelName)
+  const start = input.startTime ?? input.startDate ?? existing?.startTime ?? existing?.startDate
+  const end = input.endTime ?? input.endDate ?? existing?.endTime ?? existing?.endDate
+  if (start && end && (Number.isNaN(new Date(start).getTime()) || Number.isNaN(new Date(end).getTime()) || new Date(end) < new Date(start) || (Model.modelName === 'Session' && new Date(end).getTime() === new Date(start).getTime()))) throw badRequest('End date or time must be after the start')
+  const capacity = Model.modelName === 'Session' ? input.capacity : input.maxAttendees
+  if (existing && capacity !== undefined && Number(capacity) < existing.registrationCount) throw badRequest('Capacity cannot be lower than existing registrations')
+}
+
 export const crudController = (Model, { name, filters = [], defaultFilter = {}, sort = '-createdAt' }) => ({
   list: asyncHandler(async (req, res) => {
     const page = Math.max(Number(req.query.page) || 1, 1)
     const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 100)
-    const filter = { ...defaultFilter, ...req.resourceFilter, ...safeFilter(req.query, filters) }
+    const filter = { ...defaultFilter, ...safeFilter(req.query, filters), ...req.resourceFilter }
     if (req.query.search) filter.$text = { $search: String(req.query.search) }
     const [data, total] = await Promise.all([Model.find(filter).sort(sort).skip((page - 1) * limit).limit(limit), Model.countDocuments(filter)])
-    sendSuccess(res, { data: data.map((item) => publicProfile(item, req, Model)), pagination: { page, limit, total, pages: Math.ceil(total / limit) } })
+    let records = data.map((item) => publicProfile(item, req, Model))
+    if (Model.modelName === 'ExhibitorProfile' && data.length) {
+      const products = await Product.find({ exhibitorId: { $in: data.map((item) => item._id) }, isPublished: true }).select('exhibitorId name')
+      records = records.map((item, index) => ({ ...(typeof item.toJSON === 'function' ? item.toJSON() : item), products: products.filter((product) => String(product.exhibitorId) === String(data[index]._id)).map((product) => product.name) }))
+    }
+    sendSuccess(res, { data: records, pagination: { page, limit, total, pages: Math.ceil(total / limit) } })
   }),
   get: asyncHandler(async (req, res) => {
     const data = await Model.findOne({ _id: req.params.id, ...req.resourceFilter })
     if (!data) throw notFound(name)
     sendSuccess(res, { data: publicProfile(data, req, Model) })
   }),
-  create: asyncHandler(async (req, res) => { const data = await Model.create(req.body); req.app.get('io')?.emit('resource:changed', { resource: Model.modelName, id: data.id, action: 'created', expoId: data.expoId }); sendSuccess(res, { statusCode: 201, message: `${name} created`, data }) }),
+  create: asyncHandler(async (req, res) => { if (Model.modelName === 'Expo') req.body.organizerId = req.auth.userId; await validateTiming(Model, req.body); const data = await Model.create(req.body); req.app.get('io')?.emit('resource:changed', { resource: Model.modelName, id: data.id, action: 'created', expoId: data.expoId }); sendSuccess(res, { statusCode: 201, message: `${name} created`, data }) }),
   update: asyncHandler(async (req, res) => {
+    await validateTiming(Model, req.body, req.params.id)
     const data = await Model.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true })
     if (!data) throw notFound(name)
     req.app.get('io')?.emit('resource:changed', { resource: Model.modelName, id: data.id, action: 'updated', expoId: data.expoId })
+    try { await notifyResourceChange(Model.modelName, data, req.app.get('io')) } catch (error) { req.log?.error({ err: error }, 'Update notifications could not be saved') }
     sendSuccess(res, { message: `${name} updated`, data })
   }),
   remove: asyncHandler(async (req, res) => {
+    if (Model.modelName === 'Expo') {
+      const filter = { expoId: req.params.id }
+      const dependencies = await Promise.all([Booth.exists(filter), Session.exists(filter), ExhibitorApplication.exists(filter), EventRegistration.exists(filter)])
+      if (dependencies.some(Boolean)) throw conflict('This expo has related records. Cancel it instead of deleting it.', 'EXPO_HAS_RELATED_RECORDS')
+    }
+    if (Model.modelName === 'Session') {
+      const dependencies = await Promise.all([SessionRegistration.exists({ sessionId: req.params.id }), Bookmark.exists({ sessionId: req.params.id })])
+      if (dependencies.some(Boolean)) throw conflict('This session has registrations or bookmarks. Cancel it instead of deleting it.', 'SESSION_HAS_RELATED_RECORDS')
+    }
     const data = await Model.findByIdAndDelete(req.params.id)
     if (!data) throw notFound(name)
     req.app.get('io')?.emit('resource:changed', { resource: Model.modelName, id: data.id, action: 'deleted', expoId: data.expoId })

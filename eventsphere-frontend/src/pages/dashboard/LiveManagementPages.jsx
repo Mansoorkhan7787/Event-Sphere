@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bookmark, CalendarDays, Check, Clock3, MapPin, Users, XCircle } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { LiveFloorPlan, SessionEditor } from './LivePlanning'
@@ -7,30 +7,11 @@ import { toast } from 'sonner'
 import { apiClient } from '../../api/axiosClient'
 import { Button, EmptyState, PageHeader, StatusBadge } from '../../components/ui'
 import { applicationService, eventService, registrationService } from '../../services'
-import { useAppStore } from '../../stores/useAppStore'
 
-const dateValue = (value) => value ? new Date(value).toISOString().slice(0, 10) : ''
 const timeValue = (value) => value ? new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''
 const unwrap = (query) => query.data?.data
 
-export function ExpoFormPage({ edit = false }) {
-  const { eventId } = useParams()
-  const navigate = useNavigate()
-  const currentUser = useAppStore((state) => state.currentUser)
-  const eventQuery = useQuery({ queryKey: ['event', eventId], queryFn: () => eventService.getById(eventId), enabled: edit })
-  const event = unwrap(eventQuery)
-  const save = useMutation({
-    mutationFn: async (form) => {
-      const values = Object.fromEntries(new FormData(form))
-      const payload = { ...values, organizerId: currentUser?.id, slug: values.title.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), maxAttendees: Number(values.maxAttendees), openingTime: values.openingTime, closingTime: values.closingTime }
-      return edit ? eventService.update(eventId, payload) : eventService.create(payload)
-    },
-    onSuccess: (response) => { toast.success(edit ? 'Expo updated' : 'Expo created'); navigate(`/admin/events/${response.data.id || eventId}`) },
-    onError: (error) => toast.error(error.message),
-  })
-  if (eventQuery.isLoading) return <div className="route-loader"><span /><p>Loading expo…</p></div>
-  return <div className="dashboard-page"><PageHeader eyebrow={edit ? 'Edit expo' : 'New expo'} title={edit ? `Update ${event?.title || 'expo'}` : 'Create a complete expo'} description="Saved directly to the EventSphere API and MongoDB." /><form className="management-form management-form--single" onSubmit={(e) => { e.preventDefault(); save.mutate(e.currentTarget) }}><section className="form-section"><div><span>01</span><h2>Expo information</h2><p>Public identity, schedule and capacity.</p></div><div><label><span>Title</span><input name="title" required defaultValue={event?.title} /></label><label><span>Description</span><textarea name="description" required rows="5" defaultValue={event?.description} /></label><div className="field-row"><label><span>Category</span><input name="category" required defaultValue={event?.category} /></label><label><span>Theme</span><input name="theme" defaultValue={event?.theme} /></label></div><div className="field-row"><label><span>Venue</span><input name="venue" required defaultValue={event?.venue} /></label><label><span>City</span><input name="city" required defaultValue={event?.city} /></label></div><div className="field-row"><label><span>Start date</span><input name="startDate" type="date" required defaultValue={dateValue(event?.startDate)} /></label><label><span>End date</span><input name="endDate" type="date" required defaultValue={dateValue(event?.endDate)} /></label></div><div className="field-row"><label><span>Opening time</span><input name="openingTime" type="time" defaultValue={event?.openingTime || '09:00'} /></label><label><span>Closing time</span><input name="closingTime" type="time" defaultValue={event?.closingTime || '18:00'} /></label></div><div className="field-row"><label><span>Maximum attendees</span><input name="maxAttendees" type="number" min="1" required defaultValue={event?.maxAttendees || 1000} /></label><label><span>Status</span><select name="status" defaultValue={event?.status || 'draft'}><option value="draft">Draft</option><option value="published">Published</option><option value="ongoing">Ongoing</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label></div></div></section><footer className="form-actions"><Button type="button" variant="ghost" onClick={() => navigate('/admin/events')}>Cancel</Button><Button type="submit" loading={save.isPending}>{edit ? 'Save changes' : 'Create expo'}</Button></footer></form></div>
-}
+export { ExpoFormPage } from './ExpoFormPage'
 
 export function ExpoManagementDetailPage() {
   const { eventId } = useParams()
@@ -56,7 +37,7 @@ export function ApplicationDetailPage({ exhibitorView = false }) {
 export function ExhibitorApplicationForm() {
   const { eventId } = useParams()
   const navigate = useNavigate()
-  const submit = useMutation({ mutationFn: async (form) => { const formData = new FormData(form); const values = Object.fromEntries(formData); const files = formData.getAll('documents').filter((file) => file.size); const documents = []; for (const file of files) { const data = new FormData(); data.append('category', 'applicationDocument'); data.append('file', file); const uploaded = await apiClient.post('/uploads', data); documents.push(uploaded.data.id) } return applicationService.create({ expoId: eventId, companyDetails: { companyName: values.companyName, industry: values.industry, website: values.website, contactEmail: values.contactEmail }, productsDescription: values.productsDescription, documents }) }, onSuccess: () => { toast.success('Application submitted'); navigate('/exhibitor/applications') }, onError: (error) => toast.error(error.message) })
+  const submit = useMutation({ mutationFn: async (form) => { const formData = new FormData(form); const values = Object.fromEntries(formData); const currentProfile = await apiClient.get('/profile/me'); if (!currentProfile.data) await apiClient.put('/profile/me', { companyName: values.companyName, industry: values.industry, contactEmail: values.contactEmail, website: values.website }); const files = formData.getAll('documents').filter((file) => file.size); const documents = []; for (const file of files) { const data = new FormData(); data.append('category', 'applicationDocument'); data.append('file', file); const uploaded = await apiClient.post('/uploads', data); documents.push(uploaded.data.id) } return applicationService.create({ expoId: eventId, companyDetails: { companyName: values.companyName, industry: values.industry, website: values.website, contactEmail: values.contactEmail }, productsDescription: values.productsDescription, documents }) }, onSuccess: () => { toast.success('Application submitted'); navigate('/exhibitor/applications') }, onError: (error) => toast.error(error.message) })
   return <div className="dashboard-page"><PageHeader eyebrow="Exhibitor application" title="Apply for this expo" description="Your application is submitted directly to the organizer." /><form className="management-form management-form--single" onSubmit={(e) => { e.preventDefault(); submit.mutate(e.currentTarget) }}><section className="form-section"><div><span>01</span><h2>Company and participation</h2></div><div><div className="field-row"><label><span>Company name</span><input name="companyName" required /></label><label><span>Industry</span><input name="industry" required /></label></div><div className="field-row"><label><span>Website</span><input name="website" type="url" /></label><label><span>Contact email</span><input name="contactEmail" type="email" required /></label></div><label><span>Products and participation</span><textarea name="productsDescription" rows="6" required /></label><label><span>Supporting documents (PDF, up to 10 files)</span><input name="documents" type="file" accept="application/pdf" multiple /></label></div></section><footer className="form-actions"><Button type="submit" loading={submit.isPending}>Submit application</Button></footer></form></div>
 }
 
@@ -79,12 +60,14 @@ export function SessionDetailPage() {
   const session = unwrap(query)
   const register = useMutation({ mutationFn: () => registrationService.registerSession(sessionId), onSuccess: () => toast.success('Session registration confirmed'), onError: (error) => toast.error(error.message) })
   const bookmark = useMutation({ mutationFn: () => registrationService.toggleBookmark(sessionId), onSuccess: (response) => toast.success(response.message), onError: (error) => toast.error(error.message) })
-  if (!session) return <div className="route-loader"><span /><p>Loading session…</p></div>
+  if (query.isLoading) return <div className="route-loader"><span /><p>Loading session…</p></div>
+  if (query.isError || !session) return <EmptyState title="Unable to load session" description={query.error?.message || 'This session is unavailable.'} action={<Button onClick={() => query.refetch()}>Try again</Button>} />
   return <div className="dashboard-page"><div className="session-detail"><main><StatusBadge status={session.status}>{session.sessionType}</StatusBadge><h1>{session.title}</h1><p>{session.description}</p><div className="session-detail__facts"><span><Clock3 /> {timeValue(session.startTime)}–{timeValue(session.endTime)}</span><span><MapPin /> {session.location}</span><span><Users /> {session.registrationCount}/{session.capacity}</span></div></main><aside><h3>Build your agenda</h3><Button onClick={() => register.mutate()}>Register for session</Button><Button variant="secondary" onClick={() => bookmark.mutate()}><Bookmark size={17} /> Toggle bookmark</Button></aside></div></div>
 }
 
 export function BookmarksPage() {
   const query = useQuery({ queryKey: ['bookmarks'], queryFn: () => apiClient.get('/bookmarks', { params: { limit: 100 } }) })
   const bookmarks = query.data?.data || []
-  return <div className="dashboard-page"><PageHeader eyebrow="Saved agenda" title="Bookmarked sessions" description="Your saved session records from the live API." /><div className="bookmark-grid">{bookmarks.map((item) => <article key={item.id}><Bookmark /><h2>Saved session</h2><p className="mono">{item.sessionId}</p><Link className="button button--primary button--sm" to={`/attendee/sessions/${item.sessionId}`}>View session</Link></article>)}</div>{!query.isLoading && !bookmarks.length && <EmptyState title="No bookmarks" description="Bookmark a session to see it here." />}</div>
+  const sessions = useQueries({ queries: bookmarks.map((item) => ({ queryKey: ['session', item.sessionId], queryFn: () => apiClient.get(`/sessions/${item.sessionId}`), enabled: Boolean(item.sessionId) })) })
+  return <div className="dashboard-page"><PageHeader eyebrow="Saved agenda" title="Bookmarked sessions" description="Keep track of the sessions you want to attend." />{query.isError ? <EmptyState title="Unable to load bookmarks" description={query.error?.message || 'Please try again.'} action={<Button onClick={() => query.refetch()}>Try again</Button>} /> : <><div className="bookmark-grid">{bookmarks.map((item, index) => { const session = sessions[index].data?.data; return <article key={item.id}><Bookmark /><h2>{session?.title || (sessions[index].isLoading ? 'Loading session…' : 'Session unavailable')}</h2><p>{session ? `${timeValue(session.startTime)} · ${session.location}` : 'Session details could not be loaded.'}</p><Link className="button button--primary button--sm" to={`/attendee/sessions/${item.sessionId}`}>View session</Link></article> })}</div>{!query.isLoading && !bookmarks.length && <EmptyState title="No bookmarks" description="Bookmark a session to see it here." />}</>}</div>
 }
