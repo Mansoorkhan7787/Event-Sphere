@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Bookmark, CalendarDays, Clock3, Map, MapPin, TicketCheck, Users } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Button, StatusBadge } from '../../components/ui'
+import { Button, EmptyState, StatusBadge } from '../../components/ui'
 import { events, exhibitors as mockExhibitors, sessions as mockSessions } from '../../data/mockData'
 import { useQuery } from '@tanstack/react-query'
 import { eventService, exhibitorService, registrationService, sessionService } from '../../services'
@@ -14,10 +14,10 @@ export function EventDetailPage() {
   const { eventId } = useParams()
   const navigate = useNavigate()
   const fallbackEvent = useMemo(() => events.find((item) => item.id === eventId) || events[0], [eventId])
-  const { data: eventResponse } = useQuery({ queryKey: ['event', eventId], queryFn: () => eventService.getById(eventId), enabled: !env.useMocks })
+  const eventQuery = useQuery({ queryKey: ['event', eventId], queryFn: () => eventService.getById(eventId), enabled: !env.useMocks })
   const { data: sessionResponse } = useQuery({ queryKey: ['sessions', eventId], queryFn: () => sessionService.getByEvent(eventId), enabled: !env.useMocks })
   const { data: exhibitorResponse } = useQuery({ queryKey: ['exhibitors'], queryFn: () => exhibitorService.getAll(), enabled: !env.useMocks })
-  const event = eventResponse?.data || (env.useMocks ? fallbackEvent : null)
+  const event = eventQuery.data?.data || (env.useMocks ? fallbackEvent : null)
   const sessions = sessionResponse?.data || (env.useMocks ? mockSessions : [])
   const exhibitors = exhibitorResponse?.data || (env.useMocks ? mockExhibitors : [])
   const currentUser = useAppStore((state) => state.currentUser)
@@ -26,6 +26,7 @@ export function EventDetailPage() {
   const toggleMockBookmark = useAppStore((state) => state.toggleBookmark)
   const registrationQuery = useQuery({ queryKey: ['event-registration', eventId], queryFn: () => registrationService.getMyEvents(eventId), enabled: !env.useMocks && currentUser?.role === 'attendee' && Boolean(eventId) })
   const registered = env.useMocks ? registrations.includes(event?.id) : Boolean(registrationQuery.data?.data?.some((item) => item.status === 'confirmed'))
+  if (!event && eventQuery.isError) return <div className="dashboard-page"><EmptyState title="Unable to load this expo" description={eventQuery.error?.message || 'The expo may no longer be available.'} action={<Link className="button button--primary" to="/events">Browse expos</Link>} /></div>
   if (!event) return <div className="route-loader"><span /><p>Loading expo…</p></div>
   const action = async () => {
     if (!currentUser) return navigate('/login', { state: { from: `/attendee/events/${event.id}/register` } })
