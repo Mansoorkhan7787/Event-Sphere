@@ -44,7 +44,7 @@ export function PublicLayout() {
       <div><h3>Platform</h3><Link to="/events">Explore expos</Link><Link to="/exhibitors">Exhibitors</Link><Link to="/register">Create account</Link></div>
       <div><h3>Company</h3><Link to="/about">About</Link><Link to="/contact">Contact</Link><Link to="/faq">FAQ</Link></div>
       <div><h3>Legal</h3><Link to="/privacy-policy">Privacy</Link><Link to="/terms">Terms</Link></div>
-      <div className="public-footer__bottom"><span>© 2026 EventSphere Management</span><span>Frontend demonstration · API ready</span></div>
+      <div className="public-footer__bottom"><span>© EventSphere Management</span><span>Connecting exhibitions and people</span></div>
     </footer>
   </div>
 }
