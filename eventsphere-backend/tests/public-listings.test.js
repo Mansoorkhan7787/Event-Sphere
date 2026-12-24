@@ -1,8 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
+import jwt from 'jsonwebtoken'
 import { createApp } from '../src/app.js'
 import { Expo } from '../src/models/Expo.js'
 import { Product } from '../src/models/Product.js'
+import { ExhibitorApplication } from '../src/models/ExhibitorApplication.js'
+import { ExhibitorProfile } from '../src/models/ExhibitorProfile.js'
+import { User } from '../src/models/User.js'
+import { env } from '../src/config/env.js'
 
 afterEach(() => vi.restoreAllMocks())
 const mockFind = (Model) => {
@@ -24,5 +29,20 @@ describe('public listings', () => {
     const response = await request(createApp()).get('/api/v1/products?isPublished=false')
     expect(response.status).toBe(200)
     expect(find).toHaveBeenCalledWith(expect.objectContaining({ isPublished: true }))
+  })
+  it('returns empty owned listings for a new exhibitor without a profile', async () => {
+    const userId = '507f1f77bcf86cd799439011'
+    const token = jwt.sign({ sid: 'test' }, env.jwtSecret, { subject: userId, issuer: 'eventsphere-api', audience: 'eventsphere-web', expiresIn: '5m' })
+    vi.spyOn(User, 'findById').mockResolvedValue({ _id: userId, role: 'exhibitor', isActive: true })
+    vi.spyOn(ExhibitorProfile, 'findOne').mockReturnValue({ select: vi.fn().mockResolvedValue(null) })
+    const productFind = mockFind(Product)
+    const applicationFind = mockFind(ExhibitorApplication)
+    const app = createApp()
+    const products = await request(app).get('/api/v1/products').set('Authorization', `Bearer ${token}`)
+    const applications = await request(app).get('/api/v1/applications').set('Authorization', `Bearer ${token}`)
+    expect(products.status).toBe(200)
+    expect(applications.status).toBe(200)
+    expect(productFind).toHaveBeenCalledWith(expect.objectContaining({ exhibitorId: { $in: [] } }))
+    expect(applicationFind).toHaveBeenCalledWith(expect.objectContaining({ exhibitorId: { $in: [] } }))
   })
 })

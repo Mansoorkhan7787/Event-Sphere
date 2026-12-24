@@ -15,7 +15,9 @@ export function resourceRoutes(Model, options) {
       if (Model.modelName === 'Product' && req.auth?.role !== 'admin') {
         const profile = req.auth?.role === 'exhibitor' ? await ExhibitorProfile.findOne({ userId: req.auth.userId }).select('_id') : null
         const requested = req.query.exhibitorId
-        req.resourceFilter = profile && (!requested || String(profile._id) === String(requested)) ? { exhibitorId: profile._id } : { isPublished: true }
+        req.resourceFilter = req.auth?.role === 'exhibitor' && !requested
+          ? { exhibitorId: profile?._id || { $in: [] } }
+          : profile && String(profile._id) === String(requested) ? { exhibitorId: profile._id } : { isPublished: true }
         return next()
       }
       if (!req.auth || req.auth.role === 'admin') return next()
@@ -23,7 +25,7 @@ export function resourceRoutes(Model, options) {
       if (options.exhibitorOwned) {
         const profile = await ExhibitorProfile.findOne({ userId: req.auth.userId }).select('_id')
         if (profile) req.resourceFilter = { exhibitorId: profile._id }
-        else if (!options.publicRead) throw forbidden('An exhibitor profile is required')
+        else if (!options.publicRead) req.resourceFilter = { exhibitorId: { $in: [] } }
       }
       next()
     } catch (error) { next(error) }

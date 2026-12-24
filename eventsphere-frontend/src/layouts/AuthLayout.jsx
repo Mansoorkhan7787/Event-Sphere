@@ -15,9 +15,9 @@ export function AuthLayout() {
           <span className="eyebrow">One connected event experience</span>
           <h1>Step into the rooms where industries move.</h1>
           <p>Manage the programme, build your presence, or plan your visit from one focused workspace.</p>
-          <ul><li><CheckCircle2 /> Role-specific dashboards</li><li><CheckCircle2 /> Shared floor plans and schedules</li><li><CheckCircle2 /> API-ready by design</li></ul>
+          <ul><li><CheckCircle2 /> Role-specific dashboards</li><li><CheckCircle2 /> Shared floor plans and schedules</li><li><CheckCircle2 /> Connected event experiences</li></ul>
         </div>
-        <small>Development preview · Mock mode clearly identified</small>
+        <small>EventSphere Management</small>
       </div>
     </aside>
     <main>

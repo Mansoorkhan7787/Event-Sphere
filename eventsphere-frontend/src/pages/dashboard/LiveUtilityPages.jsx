@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleHelp } from 'lucide-react'
+import { Bell, CircleHelp, LockKeyhole, Palette, ShieldCheck, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { apiClient } from '../../api/axiosClient'
 import { Button, EmptyState, PageHeader, StatusBadge } from '../../components/ui'
 import { useAppStore } from '../../stores/useAppStore'
+import { CompanyProfileSettings } from './CompanyProfileSettings'
 
 export function SupportPage({ admin = false }) {
   const client = useQueryClient()
@@ -17,12 +18,60 @@ export function SupportPage({ admin = false }) {
 }
 
 export function SettingsPage({ company = false }) {
+  return company ? <CompanyProfileSettings /> : <AccountSettings />
+}
+
+function AccountSettings() {
   const currentUser = useAppStore((state) => state.currentUser)
   const restoreSession = useAppStore((state) => state.restoreSession)
+  const setTheme = useAppStore((state) => state.setTheme)
   const [passwordOpen, setPasswordOpen] = useState(false)
-  const profileQuery = useQuery({ queryKey: ['company-profile'], queryFn: () => apiClient.get('/profile/me'), enabled: company })
-  const profile = profileQuery.data?.data
-  const save = useMutation({ mutationFn: async (form) => { const values = Object.fromEntries(new FormData(form)); if (company) { let companyLogoUrl = profile?.companyLogoUrl; const file = new FormData(form).get('logo'); if (file?.size) { const upload = new FormData(); upload.append('category', 'companyLogo'); upload.append('file', file); const result = await apiClient.post('/uploads', upload); companyLogoUrl = result.data.url } return apiClient.put('/profile/me', { companyLogoUrl, companyName: values.companyName, industry: values.industry, description: values.description, website: values.website, contactEmail: values.contactEmail, publicContactEnabled: values.publicContactEnabled === 'on' }) } await apiClient.patch('/users/me', { fullName: values.fullName, phone: values.phone }); await apiClient.patch('/users/me/preferences', { theme: values.theme, emailNotifications: values.emailNotifications === 'on', pushNotifications: values.pushNotifications === 'on' }); return restoreSession() }, onSuccess: () => toast.success('Settings saved'), onError: (error) => toast.error(error.message) })
-  const password = useMutation({ mutationFn: (form) => { const values = Object.fromEntries(new FormData(form)); return apiClient.patch('/users/me/password', { currentPassword: values.currentPassword, newPassword: values.newPassword }) }, onSuccess: () => { setPasswordOpen(false); toast.success('Password changed') }, onError: (error) => toast.error(error.message) })
-  return <div className="dashboard-page"><PageHeader eyebrow={company ? 'Public exhibitor presence' : 'Account preferences'} title={company ? 'Company profile' : 'Settings'} description="Changes are saved to your authenticated database record." /><form key={company ? profile?.id || "new" : "account"} className="settings-layout" onSubmit={(e) => { e.preventDefault(); save.mutate(e.currentTarget) }}><main><section><h2>{company ? 'Company information' : 'Profile information'}</h2>{company ? <><div className="field-row"><label><span>Company name</span><input name="companyName" required defaultValue={profile?.companyName} /></label><label><span>Industry</span><input name="industry" required defaultValue={profile?.industry} /></label></div><label><span>Company logo (JPG, PNG or WebP)</span><input name="logo" type="file" accept="image/jpeg,image/png,image/webp" /></label><label><span>Description</span><textarea name="description" rows="5" required defaultValue={profile?.description} /></label><div className="field-row"><label><span>Website</span><input name="website" type="url" defaultValue={profile?.website} /></label><label><span>Public email</span><input name="contactEmail" type="email" defaultValue={profile?.contactEmail} /></label></div><label className="checkbox-label"><input name="publicContactEnabled" type="checkbox" defaultChecked={profile?.publicContactEnabled} /><span>Allow authenticated attendee inquiries.</span></label></> : <><div className="field-row"><label><span>Full name</span><input name="fullName" required defaultValue={currentUser?.name || currentUser?.fullName} /></label><label><span>Phone</span><input name="phone" defaultValue={currentUser?.phone} /></label></div><div className="field-row"><label><span>Theme</span><select name="theme" defaultValue="system"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div><label className="checkbox-label"><input name="emailNotifications" type="checkbox" defaultChecked /><span>Email notifications</span></label><label className="checkbox-label"><input name="pushNotifications" type="checkbox" defaultChecked /><span>In-app notifications</span></label></>}</section><footer><Button type="submit" loading={save.isPending}>Save settings</Button>{!company && <Button type="button" variant="secondary" onClick={() => setPasswordOpen((value) => !value)}>Change password</Button>}</footer></main></form>{passwordOpen && <form className="support-form" onSubmit={(e) => { e.preventDefault(); password.mutate(e.currentTarget) }}><h2>Change password</h2><label><span>Current password</span><input name="currentPassword" type="password" required /></label><label><span>New password</span><input name="newPassword" type="password" minLength="10" required /></label><Button type="submit" loading={password.isPending}>Update password</Button></form>}</div>
+  const [saveError, setSaveError] = useState('')
+  const [passwordError, setPasswordError] = useState('')
+  const preferences = currentUser?.preferences || {}
+  const fullName = currentUser?.fullName || currentUser?.name || 'Your account'
+  const initials = fullName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+  const save = useMutation({
+    mutationFn: async (values) => {
+      await apiClient.patch('/users/me', { fullName: values.fullName, phone: values.phone })
+      await apiClient.patch('/users/me/preferences', { theme: values.theme, emailNotifications: values.emailNotifications, pushNotifications: values.pushNotifications })
+      setTheme(values.theme)
+      await restoreSession()
+    },
+    onSuccess: () => { setSaveError(''); toast.success('Settings saved') },
+    onError: (error) => setSaveError(error.message || 'Unable to save settings. Please try again.'),
+  })
+  const password = useMutation({
+    mutationFn: (values) => apiClient.patch('/users/me/password', values),
+    onSuccess: () => { setPasswordOpen(false); setPasswordError(''); toast.success('Password changed') },
+    onError: (error) => setPasswordError(error.message || 'Unable to change password. Please try again.'),
+  })
+  const submitSettings = (event) => {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    setSaveError('')
+    save.mutate({ fullName: String(form.get('fullName')).trim(), phone: String(form.get('phone')).trim(), theme: form.get('theme'), emailNotifications: form.has('emailNotifications'), pushNotifications: form.has('pushNotifications') })
+  }
+  const submitPassword = (event) => {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    setPasswordError('')
+    password.mutate({ currentPassword: form.get('currentPassword'), newPassword: form.get('newPassword') })
+  }
+  return <div className="dashboard-page account-settings">
+    <PageHeader eyebrow="Your workspace" title="Settings" description="Manage your account details, preferences and security." />
+    <div className="account-settings__layout">
+      <aside className="account-settings__identity"><div className="account-settings__avatar" aria-hidden="true">{initials}</div><h2>{fullName}</h2><p>{currentUser?.email}</p><span className="account-settings__role">{currentUser?.role || 'Account'}</span><div className="account-settings__identity-note"><ShieldCheck size={17} /><span>Your account settings are private to you.</span></div></aside>
+      <div className="account-settings__content">
+        <form className="account-settings__form" key={currentUser?.id || 'account'} onSubmit={submitSettings}>
+          <section className="account-settings__card"><div className="account-settings__section-heading"><span className="account-settings__icon"><UserRound size={19} /></span><div><h2>Profile information</h2><p>Update the details associated with your account.</p></div></div><div className="account-settings__fields"><label><span>Full name</span><input name="fullName" required minLength="2" maxLength="120" autoComplete="name" defaultValue={fullName === 'Your account' ? '' : fullName} /></label><label><span>Phone number <small>Optional</small></span><input name="phone" type="tel" autoComplete="tel" placeholder="Add a phone number" defaultValue={currentUser?.phone || ''} /></label><label className="account-settings__wide"><span>Email address</span><input type="email" value={currentUser?.email || ''} disabled /><small>Your email address is used to sign in.</small></label></div></section>
+          <section className="account-settings__card"><div className="account-settings__section-heading"><span className="account-settings__icon"><Palette size={19} /></span><div><h2>Appearance</h2><p>Choose how EventSphere looks on this device.</p></div></div><div className="account-settings__fields"><label><span>Theme</span><select name="theme" defaultValue={preferences.theme || 'system'}><option value="system">Use system setting</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div></section>
+          <section className="account-settings__card"><div className="account-settings__section-heading"><span className="account-settings__icon"><Bell size={19} /></span><div><h2>Notifications</h2><p>Choose how you would like to receive updates.</p></div></div><div className="account-settings__options"><label className="account-settings__option"><span><strong>Email notifications</strong><small>Receive updates by email when available.</small></span><input name="emailNotifications" type="checkbox" defaultChecked={preferences.emailNotifications ?? true} /></label><label className="account-settings__option"><span><strong>In-app notifications</strong><small>Receive updates in your notification centre.</small></span><input name="pushNotifications" type="checkbox" defaultChecked={preferences.pushNotifications ?? true} /></label></div></section>
+          <div className="account-settings__actions">{saveError && <p className="account-settings__error" role="alert">{saveError}</p>}<Button type="submit" loading={save.isPending}>Save changes</Button></div>
+        </form>
+        <section className="account-settings__card account-settings__security"><div className="account-settings__section-heading"><span className="account-settings__icon"><LockKeyhole size={19} /></span><div><h2>Password and security</h2><p>Change your password to keep your account secure.</p></div></div>{!passwordOpen ? <Button type="button" variant="secondary" onClick={() => setPasswordOpen(true)}>Change password</Button> : <form className="account-settings__password" onSubmit={submitPassword}><div className="account-settings__fields"><label><span>Current password</span><input name="currentPassword" type="password" autoComplete="current-password" required /></label><label><span>New password</span><input name="newPassword" type="password" autoComplete="new-password" minLength="10" required /><small>Use at least 10 characters.</small></label></div>{passwordError && <p className="account-settings__error" role="alert">{passwordError}</p>}<div className="account-settings__password-actions"><Button type="button" variant="secondary" onClick={() => { setPasswordOpen(false); setPasswordError('') }}>Cancel</Button><Button type="submit" loading={password.isPending}>Update password</Button></div></form>}</section>
+      </div>
+    </div>
+  </div>
 }
+
