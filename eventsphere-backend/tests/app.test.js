@@ -24,4 +24,12 @@ describe('EventSphere API', () => {
     expect(response.status).toBe(422)
     expect(response.body.success).toBe(false)
   })
+  it('rejects cross-site state-changing requests from an untrusted origin', async () => {
+    const response = await request(app).post('/api/v1/auth/login').set('Origin', 'https://untrusted.example').send({ email: 'not-an-email' })
+    expect(response.status).toBe(403)
+  })
+  it('rejects cross-site writes without an origin when fetch metadata is present', async () => {
+    const response = await request(app).post('/api/v1/auth/login').set('Sec-Fetch-Site', 'cross-site').send({ email: 'not-an-email' })
+    expect(response.status).toBe(403)
+  })
 })

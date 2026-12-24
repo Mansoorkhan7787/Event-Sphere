@@ -16,6 +16,7 @@ import { messagingRoutes } from './routes/messagingRoutes.js'
 import { notificationRoutes } from './routes/notificationRoutes.js'
 import { uploadRoutes } from './routes/uploadRoutes.js'
 import { userRoutes } from './routes/userRoutes.js'
+import { forbidden } from './errors/AppError.js'
 
 export const createApp = () => {
   const app = express()
@@ -26,6 +27,14 @@ export const createApp = () => {
   app.use(express.json({ limit: '1mb' }))
   app.use(express.urlencoded({ extended: false }))
   app.use(cookieParser())
+  // Browsers send Origin on cross-site writes. Reject other origins before a
+  // request can use the cross-site session cookies required by hosted clients.
+  app.use((req, _res, next) => {
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next()
+    const origin = req.get('origin')
+    if ((origin && origin !== env.frontendUrl) || (!origin && req.get('sec-fetch-site') === 'cross-site')) return next(forbidden('Request origin is not allowed'))
+    return next()
+  })
   app.get('/health', (_req, res) => res.json({ success: true, message: 'EventSphere API is healthy', data: { uptime: process.uptime() } }))
   app.get('/ready', (_req, res) => {
     const ready = mongoose.connection.readyState === 1
