@@ -1,0 +1,40 @@
+/* The live dashboard activity rows contain a title and status, not an avatar. */
+.dashboard-recent-list article {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+}
+
+.dashboard-recent-list article > div {
+  gap: 5px;
+}
+
+.dashboard-recent-list strong,
+.dashboard-recent-list small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+.dashboard-recent-list strong { font-size: 13px; }
+.dashboard-recent-list small { font-size: 12px; }
+.dashboard-recent-list .status { justify-self: end; }
+
+.dashboard-recent-empty {
+  margin: 0;
+  padding: 22px 20px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.resource-list__primary strong { font-size: 13px; }
+.resource-list__primary small,
+.resource-list__context { font-size: 12px; line-height: 1.4; }
+.resource-list__primary small { overflow-wrap: anywhere; }
+
+@media (max-width: 640px) {
+  .dashboard-recent-list article { padding: 15px; gap: 12px; }
+  .dashboard-recent-list .status { white-space: nowrap; }
+  .page-header__actions { width: 100%; }
+  .resource-list__actions { flex-wrap: wrap; }
+}

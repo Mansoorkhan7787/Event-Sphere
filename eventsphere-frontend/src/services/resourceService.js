@@ -19,7 +19,7 @@ export const resourceRow = (type, item) => {
   if (type === 'applications' || type === 'applicationsMine') return { id, primary: item.companyDetails?.companyName || 'Exhibitor application', secondary: item.productsDescription, meta: item.expoId, status: item.status }
   if (type === 'products') return { id, primary: item.name, secondary: item.category || item.type, meta: item.boothId || 'Unassigned', status: item.isPublished ? 'published' : 'draft' }
   if (type === 'staff') return { id, primary: item.fullName, secondary: item.designation, meta: item.boothId || 'Unassigned', status: item.isActive ? 'active' : 'inactive' }
-  if (type === 'registrations') return { id, primary: item.registrationNumber, secondary: item.expoId, meta: item.attendeeId, status: item.status }
+  if (type === 'registrations') return { id, primary: item.registrationNumber, secondary: 'Event registration', meta: '', status: item.status, eventId: item.expoId }
   if (type === 'booths' || type === 'myBooths') return { id, primary: `Booth ${item.boothNumber}`, secondary: item.category, meta: item.expoId, status: item.reservationStatus || item.status, reservationId: item.reservationId }
   return { id, primary: item.name || id, secondary: '', meta: '', status: item.status || 'active' }
 }

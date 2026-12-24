@@ -19,6 +19,7 @@ import './styles/release-polish.css'
 import './styles/motion-system.css'
 import './styles/expo-editor.css'
 import './styles/account-settings.css'
+import './styles/dashboard-polish.css'
 
 const page = (importer, name) => lazy(() => importer().then((module) => ({ default: module[name] })))
 

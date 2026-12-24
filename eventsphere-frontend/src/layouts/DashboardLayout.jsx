@@ -40,6 +40,7 @@ export function DashboardLayout({ allowedRole }) {
   const unread = env.useMocks ? mockUnread : (notificationQuery.data?.data || []).filter((item) => !item.isRead).length
   const [mobileOpen, setMobileOpen] = useState(false)
   const items = menu[allowedRole] || []
+  const initials = currentUser?.initials || (currentUser?.name || currentUser?.fullName || 'User').trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
   const currentLabel = items.find(([, path]) => location.pathname === path)?.[0] || location.pathname.split('/').filter(Boolean).at(-1)?.replaceAll('-', ' ') || 'Overview'
 
   if (!currentUser) return <Navigate to="/login" replace state={{ from: location.pathname }} />
@@ -67,7 +68,7 @@ export function DashboardLayout({ allowedRole }) {
           <Link to="/" className="icon-button" aria-label="Public home"><Home size={18} /></Link>
           <ThemeToggle />
           <Link to={`/${allowedRole}/notifications`} className="icon-button notification-button" aria-label={`${unread} unread notifications`}><Bell size={18} />{unread > 0 && <i>{unread}</i>}</Link>
-          <div className="user-chip"><span>{currentUser.initials}</span><div><strong>{currentUser.name}</strong><small>{currentUser.role}</small></div></div>
+          <div className="user-chip"><span aria-hidden="true">{initials}</span><div><strong>{currentUser.name || currentUser.fullName}</strong><small>{currentUser.role}</small></div></div>
         </div>
       </header>
       <main className="dashboard-content"><AnimatedOutlet /></main>
