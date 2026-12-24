@@ -62,6 +62,8 @@ test('mobile navigation exposes the public destinations', async ({ page }, testI
   const navigation = page.getByRole('navigation', { name: 'Primary navigation' })
   await expect(navigation.getByRole('link', { name: 'Expos' })).toBeVisible()
   await expect(navigation.getByRole('link', { name: 'Exhibitors' })).toBeVisible()
+  await expect(navigation.getByRole('link', { name: 'Log in' })).toBeVisible()
+  await expect(navigation.getByRole('link', { name: 'Create account' })).toBeVisible()
 })
 
 test('motion system respects reduced-motion preferences and keeps content available', async ({ page }) => {

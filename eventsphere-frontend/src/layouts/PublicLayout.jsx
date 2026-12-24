@@ -24,6 +24,8 @@ export function PublicLayout() {
       <Brand />
       <nav className={open ? 'public-nav__links is-open' : 'public-nav__links'} aria-label="Primary navigation">
         {links.map(([label, to]) => <NavLink key={to} to={to} onClick={() => setOpen(false)}>{label}</NavLink>)}
+        <Link className="mobile-nav-auth" to="/login" onClick={() => setOpen(false)}>Log in</Link>
+        <Link className="mobile-nav-auth" to="/register" onClick={() => setOpen(false)}>Create account</Link>
       </nav>
       <div className="public-nav__actions">
         <ThemeToggle />
