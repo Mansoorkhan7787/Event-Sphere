@@ -2,7 +2,18 @@ import { Notification } from '../models/Notification.js'
 import { notFound } from '../errors/AppError.js'
 import { sendSuccess } from '../utils/apiResponse.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
-export const myNotifications = asyncHandler(async (req, res) => sendSuccess(res, { data: await Notification.find({ userId: req.auth.userId }).sort('-createdAt').limit(100) }))
+export const myNotifications = asyncHandler(async (req, res) => {
+  const page = Math.max(parseInt(req.query.page, 10) || 1, 1)
+  const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 100)
+  const unreadFilter = { userId: req.auth.userId, isRead: false }
+  const filter = req.query.filter === 'unread' ? unreadFilter : { userId: req.auth.userId }
+  const [data, total, unreadCount] = await Promise.all([
+    Notification.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit),
+    Notification.countDocuments(filter),
+    Notification.countDocuments(unreadFilter),
+  ])
+  sendSuccess(res, { data, pagination: { page, limit, total, pages: Math.ceil(total / limit), unreadCount } })
+})
 export const readNotification = asyncHandler(async (req, res) => {
   const data = await Notification.findOneAndUpdate({ _id: req.params.id, userId: req.auth.userId }, { $set: { isRead: true, readAt: new Date() } }, { new: true })
   if (!data) throw notFound('Notification')

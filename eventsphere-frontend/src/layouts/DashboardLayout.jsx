@@ -38,8 +38,8 @@ export function DashboardLayout({ allowedRole }) {
   const logout = useAppStore((state) => state.logout)
   const loginAs = useAppStore((state) => state.loginAs)
   const mockUnread = useAppStore((state) => state.notifications.filter((item) => !item.read).length)
-  const notificationQuery = useQuery({ queryKey: ['notifications'], queryFn: () => apiClient.get('/notifications'), enabled: !env.useMocks && Boolean(currentUser) })
-  const unread = env.useMocks ? mockUnread : (notificationQuery.data?.data || []).filter((item) => !item.isRead).length
+  const notificationQuery = useQuery({ queryKey: ['notifications', 'summary'], queryFn: () => apiClient.get('/notifications', { params: { limit: 1 } }), enabled: !env.useMocks && Boolean(currentUser), refetchInterval: 60000 })
+  const unread = env.useMocks ? mockUnread : (notificationQuery.data?.pagination?.unreadCount ?? 0)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const [failedAvatarUrl, setFailedAvatarUrl] = useState('')
