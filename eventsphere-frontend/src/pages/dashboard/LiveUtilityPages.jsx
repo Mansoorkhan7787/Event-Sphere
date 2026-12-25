@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell, CircleHelp, LockKeyhole, Palette, ShieldCheck, UserRound } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { apiClient } from '../../api/axiosClient'
 import { Button, EmptyState, PageHeader, StatusBadge } from '../../components/ui'
 import { useAppStore } from '../../stores/useAppStore'
+import { mediaUrl } from '../../utils/mediaUrl'
 import { CompanyProfileSettings } from './CompanyProfileSettings'
 
 export function SupportPage({ admin = false }) {
@@ -28,17 +29,29 @@ function AccountSettings() {
   const [passwordOpen, setPasswordOpen] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [passwordError, setPasswordError] = useState('')
+  const [photo, setPhoto] = useState(null)
+  const [photoPreview, setPhotoPreview] = useState('')
+  const [photoError, setPhotoError] = useState('')
+  useEffect(() => () => { if (photoPreview) URL.revokeObjectURL(photoPreview) }, [photoPreview])
   const preferences = currentUser?.preferences || {}
   const fullName = currentUser?.fullName || currentUser?.name || 'Your account'
   const initials = fullName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
   const save = useMutation({
     mutationFn: async (values) => {
-      await apiClient.patch('/users/me', { fullName: values.fullName, phone: values.phone })
+      let avatarUrl
+      if (photo) {
+        const form = new FormData()
+        form.append('category', 'avatar')
+        form.append('file', photo)
+        const result = await apiClient.post('/uploads', form)
+        avatarUrl = result.data.url
+      }
+      await apiClient.patch('/users/me', { fullName: values.fullName, phone: values.phone, ...(avatarUrl ? { avatarUrl } : {}) })
       await apiClient.patch('/users/me/preferences', { theme: values.theme, emailNotifications: values.emailNotifications, pushNotifications: values.pushNotifications })
       setTheme(values.theme)
       await restoreSession()
     },
-    onSuccess: () => { setSaveError(''); toast.success('Settings saved') },
+    onSuccess: () => { setPhoto(null); setPhotoPreview(''); setSaveError(''); toast.success('Settings saved') },
     onError: (error) => setSaveError(error.message || 'Unable to save settings. Please try again.'),
   })
   const password = useMutation({
@@ -52,6 +65,22 @@ function AccountSettings() {
     setSaveError('')
     save.mutate({ fullName: String(form.get('fullName')).trim(), phone: String(form.get('phone')).trim(), theme: form.get('theme'), emailNotifications: form.has('emailNotifications'), pushNotifications: form.has('pushNotifications') })
   }
+  const selectPhoto = (event) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    const extensions = { 'image/png': /\.png$/i, 'image/jpeg': /\.jpe?g$/i, 'image/webp': /\.webp$/i }
+    if (!extensions[file.type]?.test(file.name) || file.size > 5 * 1024 * 1024 || file.size === 0) {
+      setPhoto(null)
+      setPhotoPreview('')
+      setPhotoError('Choose a PNG, JPG, JPEG or WebP image up to 5 MB.')
+      event.target.value = ''
+      return
+    }
+    setPhotoError('')
+    setPhoto(file)
+    setPhotoPreview(URL.createObjectURL(file))
+    event.target.value = ''
+  }
   const submitPassword = (event) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
@@ -61,9 +90,10 @@ function AccountSettings() {
   return <div className="dashboard-page account-settings">
     <PageHeader eyebrow="Your workspace" title="Settings" description="Manage your account details, preferences and security." />
     <div className="account-settings__layout">
-      <aside className="account-settings__identity"><div className="account-settings__avatar" aria-hidden="true">{initials}</div><h2>{fullName}</h2><p>{currentUser?.email}</p><span className="account-settings__role">{currentUser?.role || 'Account'}</span><div className="account-settings__identity-note"><ShieldCheck size={17} /><span>Your account settings are private to you.</span></div></aside>
+      <aside className="account-settings__identity"><div className="account-settings__avatar" aria-hidden="true">{photoPreview || currentUser?.avatarUrl ? <img src={photoPreview || mediaUrl(currentUser.avatarUrl)} alt="" /> : initials}</div><h2>{fullName}</h2><p>{currentUser?.email}</p><span className="account-settings__role">{currentUser?.role || 'Account'}</span><div className="account-settings__identity-note"><ShieldCheck size={17} /><span>Your account settings are private to you.</span></div></aside>
       <div className="account-settings__content">
         <form className="account-settings__form" key={currentUser?.id || 'account'} onSubmit={submitSettings}>
+          <section className="account-settings__card"><div className="account-settings__section-heading"><span className="account-settings__icon"><UserRound size={19} /></span><div><h2>Profile photo</h2><p>Add a photo to personalize your account.</p></div></div><div className="account-settings__photo"><div className="account-settings__avatar" aria-hidden="true">{photoPreview || currentUser?.avatarUrl ? <img src={photoPreview || mediaUrl(currentUser.avatarUrl)} alt="" /> : initials}</div><div><label className="account-settings__upload">Choose photo<input type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" onChange={selectPhoto} aria-label="Choose profile photo" /></label><p>PNG, JPG, JPEG or WebP. Maximum 5 MB.</p>{photo && <small>{photo.name} — save changes to upload.</small>}{photoError && <p className="account-settings__error" role="alert">{photoError}</p>}</div></div></section>
           <section className="account-settings__card"><div className="account-settings__section-heading"><span className="account-settings__icon"><UserRound size={19} /></span><div><h2>Profile information</h2><p>Update the details associated with your account.</p></div></div><div className="account-settings__fields"><label><span>Full name</span><input name="fullName" required minLength="2" maxLength="120" autoComplete="name" defaultValue={fullName === 'Your account' ? '' : fullName} /></label><label><span>Phone number <small>Optional</small></span><input name="phone" type="tel" autoComplete="tel" placeholder="Add a phone number" defaultValue={currentUser?.phone || ''} /></label><label className="account-settings__wide"><span>Email address</span><input type="email" value={currentUser?.email || ''} disabled /><small>Your email address is used to sign in.</small></label></div></section>
           <section className="account-settings__card"><div className="account-settings__section-heading"><span className="account-settings__icon"><Palette size={19} /></span><div><h2>Appearance</h2><p>Choose how EventSphere looks on this device.</p></div></div><div className="account-settings__fields"><label><span>Theme</span><select name="theme" defaultValue={preferences.theme || 'system'}><option value="system">Use system setting</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div></section>
           <section className="account-settings__card"><div className="account-settings__section-heading"><span className="account-settings__icon"><Bell size={19} /></span><div><h2>Notifications</h2><p>Choose how you would like to receive updates.</p></div></div><div className="account-settings__options"><label className="account-settings__option"><span><strong>Email notifications</strong><small>Receive updates by email when available.</small></span><input name="emailNotifications" type="checkbox" defaultChecked={preferences.emailNotifications ?? true} /></label><label className="account-settings__option"><span><strong>In-app notifications</strong><small>Receive updates in your notification centre.</small></span><input name="pushNotifications" type="checkbox" defaultChecked={preferences.pushNotifications ?? true} /></label></div></section>

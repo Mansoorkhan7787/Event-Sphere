@@ -20,7 +20,8 @@ const passwordResetTokenSchema = new mongoose.Schema({
 const uploadedFileSchema = new mongoose.Schema({
   ownerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   category: { type: String, enum: ['expoCover', 'companyLogo', 'avatar', 'productImage', 'applicationDocument', 'feedbackAttachment'], required: true },
-  storageProvider: { type: String, enum: ['local', 'cloudinary', 'private'], required: true },
+  storageProvider: { type: String, enum: ['local', 'cloudinary', 'private', 'mongodb'], required: true },
+  data: { type: Buffer, select: false },
   storageKey: { type: String, required: true },
   originalName: { type: String, required: true },
   mimeType: { type: String, required: true },

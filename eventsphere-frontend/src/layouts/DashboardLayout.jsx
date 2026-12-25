@@ -9,6 +9,7 @@ import { AnimatedOutlet } from '../components/motion/MotionSystem'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { env } from '../config/env'
 import { useAppStore } from '../stores/useAppStore'
+import { mediaUrl } from '../utils/mediaUrl'
 
 const menu = {
   admin: [
@@ -68,7 +69,7 @@ export function DashboardLayout({ allowedRole }) {
           <Link to="/" className="icon-button" aria-label="Public home"><Home size={18} /></Link>
           <ThemeToggle />
           <Link to={`/${allowedRole}/notifications`} className="icon-button notification-button" aria-label={`${unread} unread notifications`}><Bell size={18} />{unread > 0 && <i>{unread}</i>}</Link>
-          <div className="user-chip"><span aria-hidden="true">{initials}</span><div><strong>{currentUser.name || currentUser.fullName}</strong><small>{currentUser.role}</small></div></div>
+          <div className="user-chip"><span aria-hidden="true">{currentUser.avatarUrl ? <img src={mediaUrl(currentUser.avatarUrl)} alt="" /> : initials}</span><div><strong>{currentUser.name || currentUser.fullName}</strong><small>{currentUser.role}</small></div></div>
         </div>
       </header>
       <main className="dashboard-content"><AnimatedOutlet /></main>

@@ -16,6 +16,26 @@ function renderSettings(company = false) {
 }
 
 describe('account settings', () => {
+  it.each(['attendee', 'exhibitor'])('uploads a selected photo for an %s account', async (role) => {
+    useAppStore.setState({ currentUser: { id: 'user-1', fullName: 'Test User', email: 'user@example.test', role }, restoreSession: vi.fn().mockResolvedValue({}), setTheme: vi.fn() })
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:preview'), revokeObjectURL: vi.fn() }))
+    const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ data: { url: '/api/v1/uploads/507f1f77bcf86cd799439011' } })
+    const patch = vi.spyOn(apiClient, 'patch').mockResolvedValue({ success: true })
+    const user = userEvent.setup(); renderSettings()
+    await user.upload(screen.getByLabelText('Choose profile photo'), new File(['image'], 'photo.png', { type: 'image/png' }))
+    expect(screen.getByText(/save changes to upload/i)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/uploads', expect.any(FormData)))
+    await waitFor(() => expect(patch).toHaveBeenCalledWith('/users/me', expect.objectContaining({ avatarUrl: '/api/v1/uploads/507f1f77bcf86cd799439011' })))
+  })
+  it('rejects an unsupported photo before uploading', async () => {
+    useAppStore.setState({ currentUser: { id: 'user-1', fullName: 'Test User', email: 'user@example.test', role: 'attendee' } })
+    const post = vi.spyOn(apiClient, 'post')
+    const user = userEvent.setup({ applyAccept: false }); renderSettings()
+    await user.upload(screen.getByLabelText('Choose profile photo'), new File(['bad'], 'photo.svg', { type: 'image/svg+xml' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('PNG, JPG, JPEG or WebP')
+    expect(post).not.toHaveBeenCalled()
+  })
   it('shows saved preferences and submits updated settings', async () => {
     const restoreSession = vi.fn().mockResolvedValue({})
     const setTheme = vi.fn()

@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs'
 import { User } from '../models/User.js'
-import { AuthSession } from '../models/Technical.js'
+import { AuthSession, UploadedFile } from '../models/Technical.js'
 import { badRequest, unauthorized } from '../errors/AppError.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { sendSuccess, toPublicId } from '../utils/apiResponse.js'
@@ -19,6 +19,10 @@ export const listUsers = asyncHandler(async (req, res) => {
 })
 
 export const updateMe = asyncHandler(async (req, res) => {
+  if (req.body.avatarUrl !== undefined && req.body.avatarUrl !== '') {
+    const match = typeof req.body.avatarUrl === 'string' && /^\/api\/v1\/uploads\/([a-f\d]{24})$/i.exec(req.body.avatarUrl)
+    if (!match || !(await UploadedFile.exists({ _id: match[1], ownerId: req.auth.userId, category: 'avatar', isPublic: true }))) throw badRequest('Please upload a valid profile photo first.', 'INVALID_AVATAR')
+  }
   const allowed = Object.fromEntries(['fullName', 'phone', 'avatarUrl'].filter((key) => req.body[key] !== undefined).map((key) => [key, req.body[key]]))
   const user = await User.findByIdAndUpdate(req.auth.userId, { $set: allowed }, { new: true, runValidators: true })
   sendSuccess(res, { message: 'Profile updated', data: toPublicId(user) })
