@@ -19,6 +19,7 @@ import { sendSuccess } from '../utils/apiResponse.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { notifyAdministrators } from '../services/realtimeNotificationService.js'
 import { historyCutoff } from '../utils/eventDates.js'
+import { resourceSearch } from '../utils/resourceSearch.js'
 
 async function profileFor(userId) {
   const profile = await ExhibitorProfile.findOne({ userId })
@@ -70,11 +71,20 @@ export const reserveBooth = asyncHandler(async (req, res) => {
   } catch (error) { await Booth.updateOne({ _id: booth._id, status: 'reserved' }, { $set: { status: 'available' } }); throw error }
 })
 export const myBooths = asyncHandler(async (req, res) => {
+  const page = Math.max(parseInt(req.query.page, 10) || 1, 1)
+  const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 100)
   const profile = await ExhibitorProfile.findOne({ userId: req.auth.userId }).select('_id')
-  if (!profile) return sendSuccess(res, { data: [] })
-  const reservations = await BoothReservation.find({ exhibitorId: profile._id, status: { $in: ['pending', 'confirmed'] } }).populate('boothId').sort('-createdAt').limit(100)
+  if (!profile) return sendSuccess(res, { data: [], pagination: { page, limit, total: 0, pages: 0 } })
+  const statuses = ['pending', 'confirmed']
+  const filter = { exhibitorId: profile._id, status: { $in: statuses.includes(req.query.status) ? [req.query.status] : req.query.status && req.query.status !== 'all' ? [] : statuses } }
+  const search = resourceSearch('Booth', req.query.search)
+  if (search) filter.boothId = { $in: await Booth.find({ $or: search }).distinct('_id') }
+  const [reservations, total] = await Promise.all([
+    BoothReservation.find(filter).populate('boothId').sort('-createdAt').skip((page - 1) * limit).limit(limit),
+    BoothReservation.countDocuments(filter),
+  ])
   const data = reservations.filter((item) => item.boothId).map((item) => ({ ...item.boothId.toJSON(), reservationId: item.id, reservationStatus: item.status }))
-  sendSuccess(res, { data })
+  sendSuccess(res, { data, pagination: { page, limit, total, pages: Math.ceil(total / limit) } })
 })
 export const allocateBooth = asyncHandler(async (req, res) => {
   const reservation = await BoothReservation.findOneAndUpdate({ _id: req.params.id, status: 'pending', expiresAt: { $gt: new Date() } }, { $set: { status: 'confirmed', allocatedAt: new Date(), allocatedBy: req.auth.userId } }, { new: true })

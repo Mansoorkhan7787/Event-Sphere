@@ -6,7 +6,11 @@ const paths = {
 }
 
 export const resourceService = {
-  list: (type, params) => apiClient.get(paths[type], { params: { ...params, ...(type === 'attendees' ? { role: 'attendee' } : type === 'exhibitors' ? { role: 'exhibitor' } : {}) } }),
+  list: (type, params = {}) => {
+    const { status, ...rest } = params
+    const statusFilter = !status || status === 'all' ? {} : type === 'products' ? { isPublished: status === 'published' } : type === 'staff' ? { isActive: status === 'active' } : { status }
+    return apiClient.get(paths[type], { params: { ...rest, ...statusFilter, ...(type === 'attendees' ? { role: 'attendee' } : type === 'exhibitors' ? { role: 'exhibitor' } : {}) } })
+  },
   create: (type, payload) => apiClient.post(paths[type], payload),
   update: (type, id, payload) => apiClient.patch(`${paths[type]}/${id}`, payload),
   remove: (type, id) => apiClient.delete(`${paths[type]}/${id}`),

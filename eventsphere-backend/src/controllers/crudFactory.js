@@ -8,6 +8,7 @@ import { Session } from '../models/Session.js'
 import { Bookmark } from '../models/Bookmark.js'
 import { EventRegistration, SessionRegistration } from '../models/Registrations.js'
 import { Product } from '../models/Product.js'
+import { resourceSearch } from '../utils/resourceSearch.js'
 
 const publicProfile = (item, req, Model) => {
   if (Model.modelName !== 'ExhibitorProfile' || req.auth?.role === 'admin' || String(item.userId) === req.auth?.userId) return item
@@ -39,7 +40,9 @@ export const crudController = (Model, { name, filters = [], defaultFilter = {}, 
     const filter = { ...defaultFilter, ...requested, ...req.resourceFilter }
     const scopedFields = Object.keys(req.resourceFilter || {}).filter((key) => requested[key] !== undefined)
     if (scopedFields.length) filter.$and = scopedFields.map((key) => ({ [key]: requested[key] }))
-    if (req.query.search) filter.$text = { $search: String(req.query.search) }
+    const search = resourceSearch(Model.modelName, req.query.search)
+    if (search) filter.$or = search
+    else if (typeof req.query.search === 'string' && req.query.search.trim()) filter.$text = { $search: req.query.search.trim().slice(0, 100) }
     const [data, total] = await Promise.all([Model.find(filter).sort(sort).skip((page - 1) * limit).limit(limit), Model.countDocuments(filter)])
     let records = data.map((item) => publicProfile(item, req, Model))
     if (Model.modelName === 'ExhibitorProfile' && data.length) {
