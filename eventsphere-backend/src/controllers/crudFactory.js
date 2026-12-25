@@ -18,7 +18,7 @@ const publicProfile = (item, req, Model) => {
   return value
 }
 
-const safeFilter = (query, allowed = []) => Object.fromEntries(allowed.filter((key) => query[key] !== undefined).map((key) => [key, query[key]]))
+const safeFilter = (query, allowed = []) => Object.fromEntries(allowed.filter((key) => typeof query[key] === 'string' && query[key] !== '').map((key) => [key, query[key]]))
 
 async function validateTiming(Model, input, id) {
   if (!['Expo', 'Session'].includes(Model.modelName)) return
@@ -35,7 +35,10 @@ export const crudController = (Model, { name, filters = [], defaultFilter = {}, 
   list: asyncHandler(async (req, res) => {
     const page = Math.max(Number(req.query.page) || 1, 1)
     const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 100)
-    const filter = { ...defaultFilter, ...safeFilter(req.query, filters), ...req.resourceFilter }
+    const requested = safeFilter(req.query, filters)
+    const filter = { ...defaultFilter, ...requested, ...req.resourceFilter }
+    const scopedFields = Object.keys(req.resourceFilter || {}).filter((key) => requested[key] !== undefined)
+    if (scopedFields.length) filter.$and = scopedFields.map((key) => ({ [key]: requested[key] }))
     if (req.query.search) filter.$text = { $search: String(req.query.search) }
     const [data, total] = await Promise.all([Model.find(filter).sort(sort).skip((page - 1) * limit).limit(limit), Model.countDocuments(filter)])
     let records = data.map((item) => publicProfile(item, req, Model))

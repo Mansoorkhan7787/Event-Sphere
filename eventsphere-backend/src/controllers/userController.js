@@ -11,6 +11,12 @@ export const listUsers = asyncHandler(async (req, res) => {
   const page = Math.max(parseInt(req.query.page, 10) || 1, 1)
   const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 100)
   const filter = { role }
+  if (typeof req.query.search === 'string' && req.query.search.trim()) {
+    const term = [...req.query.search.trim().slice(0, 100)].map((char) => '.*+?^${}()|[]'.includes(char) || char.charCodeAt(0) === 92 ? String.fromCharCode(92) + char : char).join('')
+    filter.$or = ['fullName', 'email'].map((field) => ({ [field]: { $regex: term, $options: 'i' } }))
+  }
+  if (req.query.status === 'active') filter.isActive = true
+  else if (req.query.status === 'inactive') filter.isActive = false
   const [data, total] = await Promise.all([
     User.find(filter).select('fullName email role isActive createdAt').sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit),
     User.countDocuments(filter),

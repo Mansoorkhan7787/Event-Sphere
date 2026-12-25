@@ -8,6 +8,7 @@ const delay = (value, ms = 220) => new Promise((resolve) => setTimeout(() => res
 const collection = (rows) => ({ success: true, data: rows, pagination: { page: 1, limit: rows.length, total: rows.length, totalPages: 1 } })
 
 export const eventService = {
+  getCatalogue: async (params) => { const response = env.useMocks ? await delay(collection(events)) : await apiClient.get('/catalogue/events', { params }); return { ...response, data: response.data.map(expoView) } },
   getAll: async (params) => { const response = env.useMocks ? await delay(collection(events)) : await apiClient.get(endpoints.events.root, { params }); return { ...response, data: response.data.map(expoView) } },
   getById: async (id) => { const response = env.useMocks ? await delay({ success: true, data: events.find((item) => item.id === id) }) : await apiClient.get(endpoints.events.detail(id)); return { ...response, data: expoView(response.data) } },
   create: (payload) => env.useMocks ? delay({ success: true, data: { id: `evt-${Date.now()}`, ...payload } }) : apiClient.post(endpoints.events.root, payload),
@@ -15,7 +16,7 @@ export const eventService = {
 }
 
 export const exhibitorService = {
-  getAll: async (params) => { const response = env.useMocks ? await delay(collection(exhibitors)) : await apiClient.get(endpoints.exhibitors.root, { params }); return { ...response, data: response.data.map(exhibitorView) } },
+  getAll: async (params = {}) => { const { eventId, ...filters } = params; const response = env.useMocks ? await delay(collection(exhibitors)) : await apiClient.get(eventId ? `/events/${encodeURIComponent(eventId)}/exhibitors` : '/catalogue/exhibitors', { params: filters }); return { ...response, data: response.data.map(exhibitorView) } },
   getById: async (id) => { const response = env.useMocks ? await delay({ success: true, data: exhibitors.find((item) => item.id === id) }) : await apiClient.get(endpoints.exhibitors.detail(id)); return { ...response, data: exhibitorView(response.data) } },
 }
 
