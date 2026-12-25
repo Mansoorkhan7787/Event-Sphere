@@ -4,6 +4,7 @@ import { createPasswordReset, clearAuthCookies, loginUser, registerUser, resetPa
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { sendSuccess, toPublicId } from '../utils/apiResponse.js'
 import { sendPasswordResetMail } from '../services/mailService.js'
+import { notifyAdministrators } from '../services/realtimeNotificationService.js'
 
 function completeAuth(response, result, message, statusCode = 200) {
   setAuthCookies(response, result.accessToken, result.refreshToken)
@@ -14,6 +15,7 @@ function completeAuth(response, result, message, statusCode = 200) {
 export const register = asyncHandler(async (request, response) => {
   const result = await registerUser(request.body, request)
   request.app.get('io')?.emit('resource:changed', { resource: 'User', action: 'created', role: result.user.role })
+  try { await notifyAdministrators(request.app.get('io'), { title: 'New account registered', message: `A new ${result.user.role} account has registered.`, type: 'accountRegistered' }) } catch (error) { request.log?.error({ err: error }, 'Administrator notification could not be saved') }
   return completeAuth(response, result, 'Account created successfully', 201)
 })
 export const login = asyncHandler(async (request, response) => completeAuth(response, await loginUser(request.body, request), 'Signed in successfully'))

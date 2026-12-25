@@ -10,6 +10,8 @@ import { ThemeToggle } from '../components/ThemeToggle'
 import { env } from '../config/env'
 import { useAppStore } from '../stores/useAppStore'
 import { mediaUrl } from '../utils/mediaUrl'
+import { connectSocket } from '../sockets/socketClient'
+import { toast } from 'sonner'
 
 const menu = {
   admin: [
@@ -43,7 +45,24 @@ export function DashboardLayout({ allowedRole }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const [failedAvatarUrl, setFailedAvatarUrl] = useState('')
+  const [liveStatus, setLiveStatus] = useState('connecting')
   const accountMenu = useRef(null)
+  useEffect(() => {
+    if (env.useMocks || !currentUser?.id) return undefined
+    const socket = connectSocket()
+    const connected = () => setLiveStatus('live')
+    const disconnected = () => setLiveStatus('reconnecting')
+    const notification = () => {
+      if (currentUser.preferences?.pushNotifications === false) return
+      toast('You have a new notification', { description: 'Open your notification centre to see the update.', action: { label: 'View', onClick: () => navigate(`/${allowedRole}/notifications`) } })
+    }
+    if (socket.connected) connected()
+    socket.on('connect', connected)
+    socket.on('disconnect', disconnected)
+    socket.on('connect_error', disconnected)
+    socket.on('notification:new', notification)
+    return () => { socket.off('connect', connected); socket.off('disconnect', disconnected); socket.off('connect_error', disconnected); socket.off('notification:new', notification) }
+  }, [currentUser?.id, currentUser?.preferences?.pushNotifications, allowedRole, navigate])
   useEffect(() => {
     if (!accountOpen) return undefined
     const closeOutside = (event) => { if (!accountMenu.current?.contains(event.target)) setAccountOpen(false) }
@@ -79,6 +98,7 @@ export function DashboardLayout({ allowedRole }) {
           <div><span className="breadcrumb"><Link to="/">Home</Link> / {allowedRole} /</span><strong className="capitalize">{currentLabel}</strong></div>
         </div>
         <div className="dashboard-topbar__right">
+          {!env.useMocks && <span className={`live-status live-status--${liveStatus}`} role="status" aria-label={liveStatus === 'live' ? 'Live updates connected' : 'Live updates reconnecting'}><i aria-hidden="true" /> <span>{liveStatus === 'live' ? 'Live' : 'Reconnecting'}</span></span>}
           <Link to="/" className="icon-button" aria-label="Public home"><Home size={18} /></Link>
           <ThemeToggle />
           <Link to={`/${allowedRole}/notifications`} className="icon-button notification-button" aria-label={`${unread} unread notifications`}><Bell size={18} />{unread > 0 && <i>{unread}</i>}</Link>

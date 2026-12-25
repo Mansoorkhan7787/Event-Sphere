@@ -17,6 +17,7 @@ export const myNotifications = asyncHandler(async (req, res) => {
 export const readNotification = asyncHandler(async (req, res) => {
   const data = await Notification.findOneAndUpdate({ _id: req.params.id, userId: req.auth.userId }, { $set: { isRead: true, readAt: new Date() } }, { new: true })
   if (!data) throw notFound('Notification')
+  req.app.get('io')?.to(`user:${req.auth.userId}`).emit('notification:changed')
   sendSuccess(res, { data })
 })
-export const readAllNotifications = asyncHandler(async (req, res) => { await Notification.updateMany({ userId: req.auth.userId, isRead: false }, { $set: { isRead: true, readAt: new Date() } }); sendSuccess(res, { message: 'All notifications marked as read' }) })
+export const readAllNotifications = asyncHandler(async (req, res) => { await Notification.updateMany({ userId: req.auth.userId, isRead: false }, { $set: { isRead: true, readAt: new Date() } }); req.app.get('io')?.to(`user:${req.auth.userId}`).emit('notification:changed'); sendSuccess(res, { message: 'All notifications marked as read' }) })

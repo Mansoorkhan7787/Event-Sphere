@@ -17,6 +17,7 @@ import { badRequest, conflict, forbidden, notFound } from '../errors/AppError.js
 import { env } from '../config/env.js'
 import { sendSuccess } from '../utils/apiResponse.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
+import { notifyAdministrators } from '../services/realtimeNotificationService.js'
 
 async function profileFor(userId) {
   const profile = await ExhibitorProfile.findOne({ userId })
@@ -27,6 +28,7 @@ async function profileFor(userId) {
 export const myProfile = asyncHandler(async (req, res) => sendSuccess(res, { data: await ExhibitorProfile.findOne({ userId: req.auth.userId }) }))
 export const upsertMyProfile = asyncHandler(async (req, res) => {
   const profile = await ExhibitorProfile.findOneAndUpdate({ userId: req.auth.userId }, { ...req.body, userId: req.auth.userId }, { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true })
+  req.app.get('io')?.emit('resource:changed', {})
   sendSuccess(res, { data: profile })
 })
 export const submitApplication = asyncHandler(async (req, res) => {
@@ -39,6 +41,8 @@ export const submitApplication = asyncHandler(async (req, res) => {
   const ownedDocuments = await UploadedFile.countDocuments({ _id: { $in: documents }, ownerId: req.auth.userId, category: 'applicationDocument' })
   if (ownedDocuments !== new Set(documents.map(String)).size) throw forbidden('Invalid application documents')
   const application = await ExhibitorApplication.create({ expoId: req.body.expoId, companyDetails: req.body.companyDetails, productsDescription: req.body.productsDescription, documents, exhibitorId: profile._id, statusHistory: [{ status: 'pending', changedBy: req.auth.userId }] })
+  req.app.get('io')?.emit('resource:changed', {})
+  try { await notifyAdministrators(req.app.get('io'), { title: 'New exhibitor application', message: 'An exhibitor has submitted an application for review.', type: 'applicationSubmitted' }) } catch (error) { req.log?.error({ err: error }, 'Administrator notification could not be saved') }
   sendSuccess(res, { statusCode: 201, data: application })
 })
 export const reviewApplication = asyncHandler(async (req, res) => {
@@ -47,6 +51,7 @@ export const reviewApplication = asyncHandler(async (req, res) => {
   if (!['approved', 'rejected'].includes(req.body.status)) throw badRequest('Status must be approved or rejected')
   application.status = req.body.status; application.rejectionReason = req.body.reason; application.reviewedBy = req.auth.userId; application.reviewedAt = new Date(); application.statusHistory.push({ status: req.body.status, changedBy: req.auth.userId, reason: req.body.reason })
   await application.save()
+  req.app.get('io')?.emit('resource:changed', {})
   await Notification.create({ userId: application.exhibitorId.userId, title: 'Application updated', message: `Your application is ${req.body.status}.`, type: 'applicationStatus', relatedEntityId: application._id, relatedEntityType: 'ExhibitorApplication' })
   req.app.get('io')?.to(`user:${application.exhibitorId.userId}`).emit('notification:new', { type: 'applicationStatus', applicationId: application._id, status: application.status })
   sendSuccess(res, { data: application })
@@ -110,6 +115,7 @@ export const cancelExpoRegistration = asyncHandler(async (req, res) => {
   const registration = await EventRegistration.findOneAndUpdate({ _id: req.params.id, attendeeId: req.auth.userId, status: 'confirmed' }, { $set: { status: 'cancelled', cancelledAt: new Date() } }, { new: true })
   if (!registration) throw notFound('Active registration')
   await Expo.updateOne({ _id: registration.expoId, registrationCount: { $gt: 0 } }, { $inc: { registrationCount: -1 } })
+  req.app.get('io')?.emit('resource:changed', {})
   sendSuccess(res, { data: registration })
 })
 export const registerForSession = asyncHandler(async (req, res) => {
@@ -117,13 +123,15 @@ export const registerForSession = asyncHandler(async (req, res) => {
   if (!session) throw conflict('Session is full or unavailable', 'SESSION_UNAVAILABLE')
   const eventRegistration = await EventRegistration.findOne({ expoId: session.expoId, attendeeId: req.auth.userId, status: 'confirmed' })
   if (!eventRegistration) { await Session.updateOne({ _id: session._id }, { $inc: { registrationCount: -1 } }); throw forbidden('Register for the expo first') }
-  try { sendSuccess(res, { statusCode: 201, data: await SessionRegistration.create({ sessionId: session._id, attendeeId: req.auth.userId, eventRegistrationId: eventRegistration._id }) }) }
+  try { const data = await SessionRegistration.create({ sessionId: session._id, attendeeId: req.auth.userId, eventRegistrationId: eventRegistration._id }); req.app.get('io')?.emit('resource:changed', {}); sendSuccess(res, { statusCode: 201, data }) }
   catch (error) { await Session.updateOne({ _id: session._id }, { $inc: { registrationCount: -1 } }); throw error }
 })
 export const toggleBookmark = asyncHandler(async (req, res) => {
   const existing = await Bookmark.findOneAndDelete({ userId: req.auth.userId, sessionId: req.params.sessionId })
-  if (existing) return sendSuccess(res, { message: 'Bookmark removed', data: null })
-  sendSuccess(res, { statusCode: 201, message: 'Session bookmarked', data: await Bookmark.create({ userId: req.auth.userId, sessionId: req.params.sessionId, reminderEnabled: Boolean(req.body.reminderEnabled) }) })
+  if (existing) { req.app.get('io')?.to(`user:${req.auth.userId}`).emit('resource:changed', {}); return sendSuccess(res, { message: 'Bookmark removed', data: null }) }
+  const data = await Bookmark.create({ userId: req.auth.userId, sessionId: req.params.sessionId, reminderEnabled: Boolean(req.body.reminderEnabled) })
+  req.app.get('io')?.to(`user:${req.auth.userId}`).emit('resource:changed', {})
+  sendSuccess(res, { statusCode: 201, message: 'Session bookmarked', data })
 })
 export const recordBoothVisit = asyncHandler(async (req, res) => {
   const booth = await Booth.findById(req.params.boothId)
