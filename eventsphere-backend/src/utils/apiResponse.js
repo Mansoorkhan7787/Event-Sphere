@@ -11,6 +11,8 @@ export const toPublicId = (document) => {
   delete value._id
   delete value.__v
   delete value.passwordHash
+  delete value.failedLoginAttempts
+  delete value.loginLockedUntil
   return value
 }
 

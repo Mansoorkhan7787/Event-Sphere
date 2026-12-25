@@ -4,6 +4,8 @@ export function publicJson(schema) {
     delete value._id
     delete value.__v
     delete value.passwordHash
+    delete value.failedLoginAttempts
+    delete value.loginLockedUntil
     return value
   }
   schema.set('toJSON', { virtuals: true, transform })

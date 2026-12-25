@@ -5,6 +5,8 @@ const userSchema = new mongoose.Schema({
   fullName: { type: String, required: true, trim: true, minlength: 2, maxlength: 120 },
   email: { type: String, required: true, trim: true, lowercase: true, maxlength: 254 },
   passwordHash: { type: String, required: true, select: false },
+  failedLoginAttempts: { type: Number, default: 0, select: false },
+  loginLockedUntil: { type: Date, default: null, select: false },
   role: { type: String, enum: ['admin', 'exhibitor', 'attendee'], required: true },
   phone: { type: String, trim: true, maxlength: 30 },
   avatarUrl: { type: String, trim: true },

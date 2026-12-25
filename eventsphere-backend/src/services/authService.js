@@ -8,6 +8,9 @@ import { AuthSession, PasswordResetToken } from '../models/Technical.js'
 import { hashToken, randomToken } from '../utils/crypto.js'
 
 const cookieBase = { httpOnly: true, secure: env.cookieSecure, sameSite: env.cookieSameSite, path: '/' }
+const loginLockDurationMs = 24 * 60 * 60 * 1000
+const lockError = () => new AppError('Too many incorrect login attempts. Please try again after your 24-hour lock period ends.', { statusCode: 423, code: 'ACCOUNT_LOCKED' })
+const unlockedFilter = (now) => ({ $or: [{ loginLockedUntil: null }, { loginLockedUntil: { $lte: now } }] })
 
 function signAccessToken(user, sessionId) {
   return jwt.sign({ role: user.role, sid: String(sessionId) }, env.jwtSecret, { subject: String(user._id), expiresIn: env.jwtAccessExpiry, issuer: 'eventsphere-api', audience: 'eventsphere-web' })
@@ -50,9 +53,29 @@ export async function registerUser(input, request) {
 
 export async function loginUser(input, request) {
   if (!isDatabaseReady()) throw new AppError('Database is temporarily unavailable. Please try again shortly.', { statusCode: 503, code: 'DATABASE_UNAVAILABLE' })
-  const user = await User.findOne({ email: input.email }).select('+passwordHash')
-  if (!user || !user.isActive || !(await bcrypt.compare(input.password, user.passwordHash))) throw unauthorized('Email or password is incorrect')
-  return { user, ...(await createSession(user, request)) }
+  const user = await User.findOne({ email: input.email }).select('+passwordHash +failedLoginAttempts +loginLockedUntil')
+  if (!user || !user.isActive) throw unauthorized('Email or password is incorrect')
+  const now = new Date()
+  if (user.loginLockedUntil && user.loginLockedUntil > now) throw lockError()
+  if (!(await bcrypt.compare(input.password, user.passwordHash))) {
+    const updated = await User.findOneAndUpdate(
+      { _id: user._id, isActive: true, ...unlockedFilter(now) },
+      [
+        { $set: { failedLoginAttempts: { $cond: [{ $and: [{ $ne: [{ $ifNull: ['$loginLockedUntil', null] }, null] }, { $lte: ['$loginLockedUntil', now] }] }, 1, { $add: [{ $ifNull: ['$failedLoginAttempts', 0] }, 1] }] } } },
+        { $set: { loginLockedUntil: { $cond: [{ $gte: ['$failedLoginAttempts', 3] }, new Date(now.getTime() + loginLockDurationMs), null] } } },
+      ],
+      { new: true, updatePipeline: true },
+    ).select('+failedLoginAttempts +loginLockedUntil')
+    if (!updated || updated.loginLockedUntil > now) throw lockError()
+    throw unauthorized('Email or password is incorrect')
+  }
+  const unlocked = await User.findOneAndUpdate(
+    { _id: user._id, isActive: true, ...unlockedFilter(now) },
+    { $set: { failedLoginAttempts: 0, loginLockedUntil: null } },
+    { new: true },
+  )
+  if (!unlocked) throw lockError()
+  return { user: unlocked, ...(await createSession(unlocked, request)) }
 }
 
 export async function rotateRefreshToken(token, request) {
