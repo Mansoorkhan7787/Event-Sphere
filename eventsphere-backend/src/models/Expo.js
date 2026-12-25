@@ -37,6 +37,7 @@ const expoSchema = new mongoose.Schema({
 
 expoSchema.index({ slug: 1 }, { unique: true })
 expoSchema.index({ status: 1, startDate: 1 })
+expoSchema.index({ status: 1, endDate: -1 })
 expoSchema.index({ category: 1, city: 1, startDate: 1 })
 expoSchema.index({ title: 'text', description: 'text', category: 'text', city: 'text' })
 publicJson(expoSchema)

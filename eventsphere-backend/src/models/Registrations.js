@@ -11,6 +11,7 @@ const eventRegistrationSchema = new mongoose.Schema({
   cancelledAt: Date,
 }, { timestamps: true })
 eventRegistrationSchema.index({ expoId: 1, attendeeId: 1 }, { unique: true, partialFilterExpression: { status: { $in: ['confirmed', 'attended'] } } })
+eventRegistrationSchema.index({ attendeeId: 1, status: 1, expoId: 1 })
 publicJson(eventRegistrationSchema)
 
 const sessionRegistrationSchema = new mongoose.Schema({

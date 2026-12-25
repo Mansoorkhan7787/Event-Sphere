@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '../api/axiosClient'
-import { BarChart3, Bell, Bookmark, Boxes, Building2, CalendarDays, ChevronDown, CircleHelp, ClipboardCheck, Home, LayoutDashboard, LogOut, Menu, MessageSquare, Package, PanelLeftClose, PanelLeftOpen, Settings, Store, TicketCheck, Users, X } from 'lucide-react'
+import { Archive, BarChart3, Bell, Bookmark, Boxes, Building2, CalendarDays, ChevronDown, CircleHelp, ClipboardCheck, Home, LayoutDashboard, LogOut, Menu, MessageSquare, Package, PanelLeftClose, PanelLeftOpen, Settings, Store, TicketCheck, Users, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Brand } from '../components/Brand'
@@ -15,7 +15,7 @@ import { toast } from 'sonner'
 
 const menu = {
   admin: [
-    ['Overview', '/admin/dashboard', LayoutDashboard], ['Expos', '/admin/events', CalendarDays], ['Applications', '/admin/applications', ClipboardCheck],
+    ['Overview', '/admin/dashboard', LayoutDashboard], ['Expos', '/admin/events', CalendarDays], ['Event history', '/admin/history', Archive], ['Applications', '/admin/applications', ClipboardCheck],
     ['Exhibitors', '/admin/exhibitors', Store], ['Attendees', '/admin/attendees', Users], ['Analytics', '/admin/analytics', BarChart3],
     ['Messages', '/admin/messages', MessageSquare], ['Notifications', '/admin/notifications', Bell], ['Support', '/admin/support', CircleHelp], ['Settings', '/admin/settings', Settings],
   ],
@@ -25,7 +25,7 @@ const menu = {
     ['Company profile', '/exhibitor/company-profile', Building2], ['Messages', '/exhibitor/messages', MessageSquare], ['Notifications', '/exhibitor/notifications', Bell], ['Support', '/exhibitor/support', CircleHelp], ['Settings', '/exhibitor/settings', Settings],
   ],
   attendee: [
-    ['Overview', '/attendee/dashboard', LayoutDashboard], ['Discover expos', '/attendee/events', CalendarDays], ['My registrations', '/attendee/registrations', TicketCheck],
+    ['Overview', '/attendee/dashboard', LayoutDashboard], ['Discover expos', '/attendee/events', CalendarDays], ['My registrations', '/attendee/registrations', TicketCheck], ['Event history', '/attendee/history', Archive],
     ['Exhibitors', '/attendee/exhibitors', Store], ['Bookmarks', '/attendee/bookmarks', Bookmark], ['Messages', '/attendee/messages', MessageSquare],
     ['Notifications', '/attendee/notifications', Bell], ['Support', '/attendee/support', CircleHelp], ['Settings', '/attendee/settings', Settings],
   ],

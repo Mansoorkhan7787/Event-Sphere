@@ -16,6 +16,7 @@ import { messagingRoutes } from './routes/messagingRoutes.js'
 import { notificationRoutes } from './routes/notificationRoutes.js'
 import { uploadRoutes } from './routes/uploadRoutes.js'
 import { userRoutes } from './routes/userRoutes.js'
+import { historyRoutes } from './routes/historyRoutes.js'
 import { forbidden } from './errors/AppError.js'
 
 export const createApp = () => {
@@ -47,6 +48,7 @@ export const createApp = () => {
   app.use('/api/v1/notifications', notificationRoutes)
   app.use('/api/v1/uploads', uploadRoutes)
   app.use('/api/v1/users', userRoutes)
+  app.use('/api/v1/history', historyRoutes)
   app.use('/api/v1', workflowRoutes)
   app.use('/api/v1', domainRoutes)
   app.use(notFoundHandler)

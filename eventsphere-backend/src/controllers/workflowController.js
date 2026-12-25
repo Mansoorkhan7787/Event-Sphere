@@ -18,6 +18,7 @@ import { env } from '../config/env.js'
 import { sendSuccess } from '../utils/apiResponse.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { notifyAdministrators } from '../services/realtimeNotificationService.js'
+import { historyCutoff } from '../utils/eventDates.js'
 
 async function profileFor(userId) {
   const profile = await ExhibitorProfile.findOne({ userId })
@@ -102,7 +103,7 @@ export const releaseBooth = asyncHandler(async (req, res) => {
   sendSuccess(res, { data: reservation })
 })
 export const registerForExpo = asyncHandler(async (req, res) => {
-  const expo = await Expo.findOneAndUpdate({ _id: req.params.expoId, status: 'published', $expr: { $lt: ['$registrationCount', '$maxAttendees'] }, $or: [{ registrationDeadline: null }, { registrationDeadline: { $gte: new Date() } }] }, { $inc: { registrationCount: 1 } }, { new: true })
+  const expo = await Expo.findOneAndUpdate({ _id: req.params.expoId, status: 'published', endDate: { $gte: historyCutoff() }, $expr: { $lt: ['$registrationCount', '$maxAttendees'] }, $or: [{ registrationDeadline: null }, { registrationDeadline: { $gte: new Date() } }] }, { $inc: { registrationCount: 1 } }, { new: true })
   if (!expo) throw conflict('Expo registration is closed or full', 'EXPO_UNAVAILABLE')
   try {
     const registration = await EventRegistration.create({ expoId: expo._id, attendeeId: req.auth.userId, registrationNumber: `ES-${crypto.randomBytes(5).toString('hex').toUpperCase()}` })

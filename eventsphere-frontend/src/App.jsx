@@ -49,6 +49,7 @@ const ResourcePage = page(resourcePages, 'ResourcePage')
 const communicationPages = () => env.useMocks ? import('./pages/dashboard/CommunicationPages') : import('./pages/dashboard/LiveCommunicationPages')
 const MessagesPage = page(communicationPages, 'MessagesPage')
 const NotificationsPage = page(communicationPages, 'NotificationsPage')
+const EventHistoryPage = page(() => import('./pages/dashboard/EventHistoryPage'), 'EventHistoryPage')
 const utilityPages = () => env.useMocks ? import('./pages/dashboard/CommunicationPages') : import('./pages/dashboard/LiveUtilityPages')
 const SettingsPage = page(utilityPages, 'SettingsPage')
 const SupportPage = page(utilityPages, 'SupportPage')
@@ -99,6 +100,7 @@ export default function App() {
           <Route path="admin/applications/:applicationId" element={<ApplicationDetailPage />} />
           <Route path="admin/exhibitors" element={<ResourcePage type="exhibitors" />} />
           <Route path="admin/events/:eventId/booths" element={<ResourcePage type="booths" />} />
+          <Route path="admin/history" element={<EventHistoryPage admin />} />
           <Route path="admin/events/:eventId/floor-plan" element={<FloorPlanPage mode="admin" />} />
           <Route path="admin/events/:eventId/schedule" element={<SchedulePage admin />} />
           <Route path="admin/attendees" element={<ResourcePage type="attendees" />} />
@@ -131,6 +133,7 @@ export default function App() {
           <Route path="attendee/events" element={<EventsPage portal />} />
           <Route path="attendee/events/:eventId/register" element={<EventRegistrationPage />} />
           <Route path="attendee/registrations" element={<ResourcePage type="registrations" role="attendee" />} />
+          <Route path="attendee/history" element={<EventHistoryPage />} />
           <Route path="attendee/exhibitors" element={<ExhibitorsPage portal />} />
           <Route path="attendee/events/:eventId/floor-plan" element={<FloorPlanPage mode="attendee" />} />
           <Route path="attendee/events/:eventId/schedule" element={<SchedulePage />} />
