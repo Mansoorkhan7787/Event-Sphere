@@ -23,6 +23,10 @@ const schema = z.object({
   SMTP_PORT: z.coerce.number().int().positive().default(587),
   SMTP_USER: z.string().optional().default(''),
   SMTP_PASSWORD: z.string().optional().default(''),
+  MAIL_TRANSPORT: z.enum(['smtp', 'gmail-api']).default('smtp'),
+  GMAIL_CLIENT_ID: z.string().optional().default(''),
+  GMAIL_CLIENT_SECRET: z.string().optional().default(''),
+  GMAIL_REFRESH_TOKEN: z.string().optional().default(''),
   EMAIL_FROM: z.string().default('EventSphere <noreply@example.com>'),
   CLOUDINARY_CLOUD_NAME: z.string().optional().default(''),
   CLOUDINARY_API_KEY: z.string().optional().default(''),
@@ -38,22 +42,31 @@ const schema = z.object({
 const parsed = schema.safeParse(process.env)
 
 if (!parsed.success) {
-  const details = parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')
+  const details = parsed.error.issues
+    .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+    .join('; ')
   throw new Error(`Invalid backend environment configuration: ${details}`)
 }
 
 if (parsed.data.NODE_ENV === 'production') {
   if (!parsed.data.MONGODB_URI) throw new Error('MONGODB_URI is required in production')
-  if (parsed.data.JWT_SECRET.includes('development-only')) throw new Error('JWT_SECRET must be replaced in production')
-  if (parsed.data.JWT_REFRESH_SECRET.includes('development-only')) throw new Error('JWT_REFRESH_SECRET must be replaced in production')
+  if (parsed.data.JWT_SECRET.includes('development-only'))
+    throw new Error('JWT_SECRET must be replaced in production')
+  if (parsed.data.JWT_REFRESH_SECRET.includes('development-only'))
+    throw new Error('JWT_REFRESH_SECRET must be replaced in production')
 }
 
 export const env = Object.freeze({
   nodeEnv: parsed.data.NODE_ENV,
   port: parsed.data.PORT,
-  mongodbUri: parsed.data.NODE_ENV === 'test' ? parsed.data.TEST_MONGODB_URI || parsed.data.MONGODB_URI : parsed.data.MONGODB_URI,
+  mongodbUri:
+    parsed.data.NODE_ENV === 'test'
+      ? parsed.data.TEST_MONGODB_URI || parsed.data.MONGODB_URI
+      : parsed.data.MONGODB_URI,
   dbName: parsed.data.NODE_ENV === 'test' ? parsed.data.TEST_DB_NAME : parsed.data.DB_NAME,
-  mongodbDnsServers: parsed.data.MONGODB_DNS_SERVERS.split(',').map((value) => value.trim()).filter(Boolean),
+  mongodbDnsServers: parsed.data.MONGODB_DNS_SERVERS.split(',')
+    .map((value) => value.trim())
+    .filter(Boolean),
   socketMongoAdapter: parsed.data.SOCKET_MONGO_ADAPTER,
   frontendUrl: parsed.data.FRONTEND_URL,
   jwtSecret: parsed.data.JWT_SECRET,
@@ -62,8 +75,24 @@ export const env = Object.freeze({
   jwtRefreshExpiry: parsed.data.JWT_REFRESH_EXPIRY,
   cookieSecure: parsed.data.COOKIE_SECURE,
   cookieSameSite: parsed.data.COOKIE_SAME_SITE,
-  smtp: { host: parsed.data.SMTP_HOST, port: parsed.data.SMTP_PORT, user: parsed.data.SMTP_USER, password: parsed.data.SMTP_PASSWORD, from: parsed.data.EMAIL_FROM },
-  cloudinary: { cloudName: parsed.data.CLOUDINARY_CLOUD_NAME, apiKey: parsed.data.CLOUDINARY_API_KEY, apiSecret: parsed.data.CLOUDINARY_API_SECRET },
+  smtp: {
+    host: parsed.data.SMTP_HOST,
+    port: parsed.data.SMTP_PORT,
+    user: parsed.data.SMTP_USER,
+    password: parsed.data.SMTP_PASSWORD,
+    from: parsed.data.EMAIL_FROM,
+  },
+  mailTransport: parsed.data.MAIL_TRANSPORT,
+  gmail: {
+    clientId: parsed.data.GMAIL_CLIENT_ID,
+    clientSecret: parsed.data.GMAIL_CLIENT_SECRET,
+    refreshToken: parsed.data.GMAIL_REFRESH_TOKEN,
+  },
+  cloudinary: {
+    cloudName: parsed.data.CLOUDINARY_CLOUD_NAME,
+    apiKey: parsed.data.CLOUDINARY_API_KEY,
+    apiSecret: parsed.data.CLOUDINARY_API_SECRET,
+  },
   maxImageSizeMb: parsed.data.MAX_IMAGE_SIZE_MB,
   maxDocumentSizeMb: parsed.data.MAX_DOCUMENT_SIZE_MB,
   logLevel: parsed.data.LOG_LEVEL,
@@ -73,4 +102,3 @@ export const env = Object.freeze({
   isProduction: parsed.data.NODE_ENV === 'production',
   isTest: parsed.data.NODE_ENV === 'test',
 })
-

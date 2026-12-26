@@ -15,7 +15,8 @@
     "test:load": "node scripts/load-test.mjs",
     "seed": "node src/seeds/seed.js",
     "seed:demo": "node src/seeds/demo.js",
-    "check": "npm run lint && npm test"
+    "check": "npm run lint && npm test",
+    "gmail:authorize": "node scripts/authorize-gmail.js"
   },
   "engines": {
     "node": ">=20.0.0"
