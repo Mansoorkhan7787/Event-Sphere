@@ -1,6 +1,7 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bookmark, CalendarDays, Check, Clock3, MapPin, Users, XCircle } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useState } from 'react'
 import { LiveFloorPlan, SessionEditor } from './LivePlanning'
 import { env } from '../../config/env'
 import { toast } from 'sonner'
@@ -24,14 +25,109 @@ export function ExpoManagementDetailPage() {
 
 export function ApplicationDetailPage({ exhibitorView = false }) {
   const { applicationId } = useParams()
+  const [reason, setReason] = useState('')
   const client = useQueryClient()
-  const query = useQuery({ queryKey: ['application', applicationId], queryFn: () => applicationService.getById(applicationId) })
+  const query = useQuery({
+    queryKey: ['application', applicationId],
+    queryFn: () => applicationService.getById(applicationId),
+  })
   const application = unwrap(query)
-  const review = useMutation({ mutationFn: (status) => applicationService.review(applicationId, status), onSuccess: () => { client.invalidateQueries({ queryKey: ['application', applicationId] }); toast.success('Application decision saved') }, onError: (error) => toast.error(error.message) })
-  if (query.isLoading) return <div className="route-loader"><span /><p>Loading application…</p></div>
-  if (!application) return <EmptyState title="Application not found" description="This record is unavailable." />
+  const review = useMutation({
+    mutationFn: (status) => applicationService.review(applicationId, status, status === 'rejected' ? reason : ''),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ['application', applicationId] })
+      client.invalidateQueries({ queryKey: ['resources', 'applications'] })
+      toast.success('Application decision saved')
+    },
+    onError: (error) => toast.error(error.message),
+  })
+  if (query.isLoading)
+    return (
+      <div className="route-loader">
+        <span />
+        <p>Loading application…</p>
+      </div>
+    )
+  if (!application)
+    return <EmptyState title="Application not found" description="This record is unavailable." />
   const details = application.companyDetails || {}
-  return <div className="dashboard-page"><PageHeader eyebrow="Application detail" title={details.companyName || 'Exhibitor application'} description={`Reference ${application.id}`} actions={!exhibitorView && <><Button variant="secondary" onClick={() => review.mutate('rejected')}><XCircle size={16} /> Reject</Button><Button onClick={() => review.mutate('approved')}><Check size={16} /> Approve</Button></>} /><section className="panel detail-sections"><div className="detail-section__heading"><h2>Company information</h2><StatusBadge status={application.status} /></div><dl className="detail-list"><div><dt>Company</dt><dd>{details.companyName || 'Not supplied'}</dd></div><div><dt>Industry</dt><dd>{details.industry || 'Not supplied'}</dd></div><div><dt>Website</dt><dd>{details.website || 'Not supplied'}</dd></div><div><dt>Contact</dt><dd>{details.contactEmail || 'Not supplied'}</dd></div></dl><h2>Products and participation</h2><p>{application.productsDescription}</p><h2>Supporting documents</h2>{application.documents?.length ? <ul>{application.documents.map((id, index) => <li key={id}><a href={`${env.apiBaseUrl}/uploads/${id}`} target="_blank" rel="noreferrer">Open document {index + 1}</a></li>)}</ul> : <p>No documents supplied.</p>}</section></div>
+  return (
+    <div className="dashboard-page">
+      <PageHeader
+        eyebrow="Application detail"
+        title={details.companyName || 'Exhibitor application'}
+        description={`Reference ${application.id}`}
+        actions={
+          exhibitorView && application.status === 'approved' && application.expoId ? (
+            <Link className="button button--primary" to={`/exhibitor/events/${application.expoId}/booths`}>
+              Choose a booth
+            </Link>
+          ) : !exhibitorView && application.status === 'pending' && (
+            <>
+              <Button variant="secondary" disabled={review.isPending} onClick={() => review.mutate('rejected')}>
+                <XCircle size={16} /> Reject
+              </Button>
+              <Button disabled={review.isPending} onClick={() => review.mutate('approved')}>
+                <Check size={16} /> Approve
+              </Button>
+            </>
+          )
+        }
+      />
+      <section className="panel detail-sections">
+        <div className="detail-section__heading">
+          <h2>Company information</h2>
+          <StatusBadge status={application.status} />
+        </div>
+        {!exhibitorView && application.expoId && (
+          <p><Link to={`/admin/events/${application.expoId}`}>View the expo and its floor plan</Link></p>
+        )}
+        {!exhibitorView && application.status === 'pending' && (
+          <label className="field">
+            <span>Reason for rejection (optional)</span>
+            <textarea value={reason} onChange={(event) => setReason(event.target.value)} maxLength={2000} />
+          </label>
+        )}
+        {application.status === 'rejected' && application.rejectionReason && (
+          <p>Reason: {application.rejectionReason}</p>
+        )}
+        <dl className="detail-list">
+          <div>
+            <dt>Company</dt>
+            <dd>{details.companyName || 'Not supplied'}</dd>
+          </div>
+          <div>
+            <dt>Industry</dt>
+            <dd>{details.industry || 'Not supplied'}</dd>
+          </div>
+          <div>
+            <dt>Website</dt>
+            <dd>{details.website || 'Not supplied'}</dd>
+          </div>
+          <div>
+            <dt>Contact</dt>
+            <dd>{details.contactEmail || 'Not supplied'}</dd>
+          </div>
+        </dl>
+        <h2>Products and participation</h2>
+        <p>{application.productsDescription}</p>
+        <h2>Supporting documents</h2>
+        {application.documents?.length ? (
+          <ul>
+            {application.documents.map((id, index) => (
+              <li key={id}>
+                <a href={`${env.apiBaseUrl}/uploads/${id}`} target="_blank" rel="noreferrer">
+                  Open document {index + 1}
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>No documents supplied.</p>
+        )}
+      </section>
+    </div>
+  )
 }
 
 export function ExhibitorApplicationForm() {

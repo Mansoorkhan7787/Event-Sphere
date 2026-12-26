@@ -60,6 +60,7 @@ export function resourceRoutes(Model, options) {
   }
   router.get('/', readAuth, scopeRead, controller.list)
   router.get('/:id', readAuth, scopeRead, controller.get)
+  if (options.readOnly) return router
   router.post('/', authenticate, authorize(...(options.writeRoles || ['admin'])), scopeOwner, scopeExhibitor, controller.create)
   router.patch('/:id', authenticate, authorize(...(options.writeRoles || ['admin'])), scopeOwner, scopeExhibitor, controller.update)
   router.delete('/:id', authenticate, authorize(...(options.writeRoles || ['admin'])), scopeOwner, scopeExhibitor, controller.remove)

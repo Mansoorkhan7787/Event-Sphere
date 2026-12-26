@@ -274,6 +274,7 @@ export function LiveFloorPlan({ mode }) {
   const reserve = useMutation({
     mutationFn: (id) => boothService.reserve(eventId, id),
     onSuccess: () => {
+      setSelected(null)
       refresh()
       toast.success('Booth reserved; awaiting organizer approval')
     },
@@ -458,7 +459,7 @@ export function LiveFloorPlan({ mode }) {
           {reservations.data?.data?.map((item) => (
             <p key={item.id}>
               Booth {booths.find((booth) => booth.id === item.boothId)?.boothNumber || item.boothId}{' '}
-              · Exhibitor {item.exhibitorId}{' '}
+              · Exhibitor {item.exhibitorName || item.exhibitorId}{' '}
               <Button
                 size="sm"
                 disabled={allocate.isPending}

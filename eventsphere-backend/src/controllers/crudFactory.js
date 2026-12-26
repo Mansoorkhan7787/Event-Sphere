@@ -8,6 +8,8 @@ import { Session } from '../models/Session.js'
 import { Bookmark } from '../models/Bookmark.js'
 import { EventRegistration, SessionRegistration } from '../models/Registrations.js'
 import { Product } from '../models/Product.js'
+import { Expo } from '../models/Expo.js'
+import { ExhibitorProfile } from '../models/ExhibitorProfile.js'
 import { resourceSearch } from '../utils/resourceSearch.js'
 
 const publicProfile = (item, req, Model) => {
@@ -96,6 +98,24 @@ export const crudController = (
       Model.countDocuments(filter),
     ])
     let records = data.map((item) => publicProfile(item, req, Model))
+    if (Model.modelName === 'ExhibitorApplication' && req.auth?.role === 'admin' && data.length) {
+      const expos = await Expo.find({ _id: { $in: data.map((item) => item.expoId) } }).select('title')
+      const names = new Map(expos.map((expo) => [String(expo._id), expo.title]))
+      records = records.map((item) => ({
+        ...item.toJSON(),
+        expoTitle: names.get(String(item.expoId)) || 'Expo unavailable',
+      }))
+    }
+    if (Model.modelName === 'BoothReservation' && req.auth?.role === 'admin' && data.length) {
+      const profiles = await ExhibitorProfile.find({
+        _id: { $in: data.map((item) => item.exhibitorId) },
+      }).select('companyName')
+      const names = new Map(profiles.map((profile) => [String(profile._id), profile.companyName]))
+      records = records.map((item) => ({
+        ...item.toJSON(),
+        exhibitorName: names.get(String(item.exhibitorId)) || 'Exhibitor unavailable',
+      }))
+    }
     if (Model.modelName === 'ExhibitorProfile' && data.length) {
       const products = await Product.find({
         exhibitorId: { $in: data.map((item) => item._id) },

@@ -76,22 +76,29 @@ export const submitApplication = asyncHandler(async (req, res) => {
   sendSuccess(res, { statusCode: 201, data: application })
 })
 export const reviewApplication = asyncHandler(async (req, res) => {
-  const application = await ExhibitorApplication.findById(req.params.id).populate('exhibitorId')
-  if (!application) throw notFound('Application')
   if (!['approved', 'rejected'].includes(req.body.status))
     throw badRequest('Status must be approved or rejected')
-  application.status = req.body.status
-  application.rejectionReason = req.body.reason
-  application.reviewedBy = req.auth.userId
-  application.reviewedAt = new Date()
-  application.statusHistory.push({
-    status: req.body.status,
-    changedBy: req.auth.userId,
-    reason: req.body.reason,
-  })
-  await application.save()
+  const reason = typeof req.body.reason === 'string' ? req.body.reason.trim().slice(0, 2000) : ''
+  const application = await ExhibitorApplication.findOneAndUpdate(
+    { _id: req.params.id, status: 'pending' },
+    {
+      $set: {
+        status: req.body.status,
+        rejectionReason: req.body.status === 'rejected' ? reason : '',
+        reviewedBy: req.auth.userId,
+        reviewedAt: new Date(),
+      },
+      $push: { statusHistory: { status: req.body.status, changedBy: req.auth.userId, reason } },
+    },
+    { new: true, runValidators: true },
+  ).populate('exhibitorId')
+  if (!application) {
+    if (!(await ExhibitorApplication.exists({ _id: req.params.id }))) throw notFound('Application')
+    throw conflict('This application has already been reviewed', 'APPLICATION_ALREADY_REVIEWED')
+  }
   req.app.get('io')?.emit('resource:changed', {})
-  await Notification.create({
+  try {
+    await Notification.create({
     userId: application.exhibitorId.userId,
     title: 'Application updated',
     message: `Your application is ${req.body.status}.`,
@@ -99,11 +106,14 @@ export const reviewApplication = asyncHandler(async (req, res) => {
     relatedEntityId: application._id,
     relatedEntityType: 'ExhibitorApplication',
   })
-  req.app.get('io')?.to(`user:${application.exhibitorId.userId}`).emit('notification:new', {
+    req.app.get('io')?.to(`user:${application.exhibitorId.userId}`).emit('notification:new', {
     type: 'applicationStatus',
     applicationId: application._id,
     status: application.status,
-  })
+    })
+  } catch (error) {
+    req.log?.error({ err: error }, 'Application decision notification could not be saved')
+  }
   sendSuccess(res, { data: application })
 })
 export const reserveBooth = asyncHandler(async (req, res) => {

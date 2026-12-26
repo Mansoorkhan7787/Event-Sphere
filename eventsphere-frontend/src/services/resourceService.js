@@ -20,7 +20,7 @@ export const resourceRow = (type, item) => {
   const id = item.id || item._id
   if (type === 'events') return { id, primary: item.title, secondary: `${item.startDate ? new Date(item.startDate).toLocaleDateString() : 'Date TBA'} · ${item.city}`, meta: item.venue, status: item.status }
   if (type === 'exhibitors' || type === 'attendees') return { id, primary: item.fullName, secondary: item.email, meta: item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '', status: item.isActive ? 'active' : 'inactive' }
-  if (type === 'applications' || type === 'applicationsMine') return { id, primary: item.companyDetails?.companyName || 'Exhibitor application', secondary: item.productsDescription, meta: item.expoId, status: item.status }
+  if (type === 'applications' || type === 'applicationsMine') return { id, primary: item.companyDetails?.companyName || 'Exhibitor application', secondary: [item.expoTitle, item.productsDescription].filter(Boolean).join(' · '), meta: item.expoId, status: item.status }
   if (type === 'products') return { id, primary: item.name, secondary: item.category || item.type, meta: item.boothId || 'Unassigned', status: item.isPublished ? 'published' : 'draft' }
   if (type === 'staff') return { id, primary: item.fullName, secondary: item.designation, meta: item.boothId || 'Unassigned', status: item.isActive ? 'active' : 'inactive' }
   if (type === 'registrations') return { id, primary: item.registrationNumber, secondary: 'Event registration', meta: '', status: item.status, eventId: item.expoId }
