@@ -29,6 +29,8 @@ describe('forgot password response', () => {
     expect(missing.status).toBe(200)
     expect(existing.status).toBe(200)
     expect(missing.body.message).toBe(existing.body.message)
+    expect(existing.body.data).toBeNull()
+    expect(missing.body.data).toBeNull()
     expect(lookup).toHaveBeenCalledTimes(2)
     expect(mail.send).toHaveBeenCalledTimes(1)
   })

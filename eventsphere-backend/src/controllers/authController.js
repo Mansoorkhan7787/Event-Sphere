@@ -78,10 +78,9 @@ export const forgotPassword = asyncHandler(async (request, response) => {
       request.log?.error('Password reset email delivery failed')
     }
   }
-  const data = !env.isProduction && result ? { developmentResetToken: result.token } : null
   return sendSuccess(response, {
     message: 'If an account exists, password reset instructions will be sent.',
-    data,
+    data: null,
   })
 })
 export const completePasswordReset = asyncHandler(async (request, response) => {
