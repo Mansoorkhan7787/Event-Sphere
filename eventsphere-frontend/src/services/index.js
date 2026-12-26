@@ -143,6 +143,7 @@ const getAllPages = async (url, params) => {
 }
 
 export const boothService = {
+  getMyAllocated: () => getAllPages('/booths/mine', { status: 'confirmed' }),
   getByEvent: (expoId) => getAllPages('/booths', { expoId }),
   getPendingReservations: (expoId) =>
     getAllPages('/booth-reservations', { expoId, status: 'pending' }),

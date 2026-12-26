@@ -11,6 +11,8 @@ import { AuthSession, UploadedFile } from '../src/models/Technical.js'
 import { Expo } from '../src/models/Expo.js'
 import { Session } from '../src/models/Session.js'
 import { Booth } from '../src/models/Booth.js'
+import { Product } from '../src/models/Product.js'
+import { Staff } from '../src/models/Staff.js'
 import { BoothReservation } from '../src/models/BoothReservation.js'
 import { ExhibitorProfile } from '../src/models/ExhibitorProfile.js'
 import { ExhibitorApplication } from '../src/models/ExhibitorApplication.js'
@@ -32,8 +34,8 @@ suite('event participation workflow', () => {
     if (mongoose.connection.readyState === 1) {
       if (conversationIds.length) { await Message.deleteMany({ conversationId: { $in: conversationIds } }); await Conversation.deleteMany({ _id: { $in: conversationIds } }) }
       if (sessionId) await SessionRegistration.deleteMany({ sessionId })
-      if (userIds.length) { await UploadedFile.deleteMany({ ownerId: { $in: userIds } }); await Bookmark.deleteMany({ userId: { $in: userIds } }); await Notification.deleteMany({ userId: { $in: userIds } }); await AuthSession.deleteMany({ userId: { $in: userIds } }); await ExhibitorProfile.deleteMany({ userId: { $in: userIds } }) }
-      if (expoId) { await BoothReservation.deleteMany({ expoId }); await ExhibitorApplication.deleteMany({ expoId }); await Booth.deleteMany({ expoId }); await Session.deleteMany({ expoId }); await EventRegistration.deleteMany({ expoId }); await AnalyticsEvent.deleteMany({ expoId }); await Expo.deleteOne({ _id: expoId }) }
+      if (userIds.length) { const profiles = await ExhibitorProfile.find({ userId: { $in: userIds } }).distinct('_id'); await Product.deleteMany({ exhibitorId: { $in: profiles } }); await Staff.deleteMany({ exhibitorId: { $in: profiles } }); await UploadedFile.deleteMany({ ownerId: { $in: userIds } }); await Bookmark.deleteMany({ userId: { $in: userIds } }); await Notification.deleteMany({ userId: { $in: userIds } }); await AuthSession.deleteMany({ userId: { $in: userIds } }); await ExhibitorProfile.deleteMany({ userId: { $in: userIds } }) }
+      if (expoId) { await Product.deleteMany({ boothId: { $in: await Booth.find({ expoId }).distinct('_id') } }); await Staff.deleteMany({ boothId: { $in: await Booth.find({ expoId }).distinct('_id') } }); await BoothReservation.deleteMany({ expoId }); await ExhibitorApplication.deleteMany({ expoId }); await Booth.deleteMany({ expoId }); await Session.deleteMany({ expoId }); await EventRegistration.deleteMany({ expoId }); await AnalyticsEvent.deleteMany({ expoId }); await Expo.deleteOne({ _id: expoId }) }
       if (userIds.length) await User.deleteMany({ _id: { $in: userIds } })
     }
     await disconnectDatabase()
@@ -92,6 +94,13 @@ suite('event participation workflow', () => {
     expect((await organizer.patch(`/api/v1/booth-reservations/${reserve.body.data.id}/allocate`)).status).toBe(200)
     const ownBooths = await exhibitor.get('/api/v1/booths/mine')
     expect(ownBooths.body.data.some((item) => item.id === booth.body.data.id)).toBe(true)
+    const product = await exhibitor.post('/api/v1/products').send({ name: 'Test product', description: 'Test showcase', boothId: booth.body.data.id, isPublished: true })
+    expect(product.status).toBe(201)
+    const staff = await exhibitor.post('/api/v1/staff').send({ fullName: 'Test staff', designation: 'Representative', boothId: booth.body.data.id })
+    expect(staff.status).toBe(201)
+    expect((await exhibitor.patch(`/api/v1/products/${product.body.data.id}`).send({ name: 'Updated product' })).body.data.name).toBe('Updated product')
+    expect((await exhibitor.patch(`/api/v1/staff/${staff.body.data.id}`).send({ designation: 'Lead' })).body.data.designation).toBe('Lead')
+    expect((await exhibitor.post('/api/v1/booth-reservations/reserve').send({ expoId, boothId: booth.body.data.id })).status).toBe(409)
     const session = await organizer.post('/api/v1/sessions').send({ expoId, title: 'Test Session', description: 'Session description', sessionType: 'workshop', startTime: '2030-01-10T10:00:00.000Z', endTime: '2030-01-10T11:00:00.000Z', location: 'Room A', capacity: 25, status: 'scheduled' })
     expect(session.status).toBe(201); sessionId = session.body.data.id
     expect((await organizer.patch(`/api/v1/sessions/${sessionId}`).send({ endTime: '2030-01-10T09:00:00.000Z' })).status).toBe(400)
@@ -109,6 +118,11 @@ suite('event participation workflow', () => {
     expect(report.status).toBe(200)
     expect(report.text).toContain('"booth visits","1"')
     expect(report.text).toContain('"session popularity: Test Session","1"')
+    expect((await exhibitor.patch(`/api/v1/booth-reservations/${reserve.body.data.id}/release`)).status).toBe(200)
+    expect((await exhibitor.get(`/api/v1/products/${product.body.data.id}`)).body.data.boothId).toBeUndefined()
+    expect((await exhibitor.get(`/api/v1/staff/${staff.body.data.id}`)).body.data.boothId).toBeUndefined()
+    expect((await exhibitor.delete(`/api/v1/products/${product.body.data.id}`)).status).toBe(200)
+    expect((await exhibitor.delete(`/api/v1/staff/${staff.body.data.id}`)).status).toBe(200)
     expect((await attendee.post(`/api/v1/bookmarks/${sessionId}/toggle`).send({ reminderEnabled: true })).status).toBe(201)
     expect((await organizer.patch(`/api/v1/sessions/${sessionId}`).send({ location: 'Room B' })).status).toBe(200)
     const notifications = await attendee.get('/api/v1/notifications')

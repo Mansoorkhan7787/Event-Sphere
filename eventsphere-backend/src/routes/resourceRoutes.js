@@ -32,6 +32,7 @@ export function resourceRoutes(Model, options) {
   }
   const scopeExhibitor = async (req, _res, next) => {
     if (!options.exhibitorOwned || req.auth.role !== 'exhibitor') return next()
+    req.body ||= {}
     try {
       const profile = await ExhibitorProfile.findOne({ userId: req.auth.userId }).select('_id')
       if (!profile) throw forbidden('An exhibitor profile is required')
@@ -49,6 +50,7 @@ export function resourceRoutes(Model, options) {
   }
   const scopeOwner = async (req, _res, next) => {
     if (!options.ownerField || req.auth.role === 'admin') return next()
+    req.body ||= {}
     try {
       if (req.params.id) {
         const owned = await Model.exists({ _id: req.params.id, [options.ownerField]: req.auth.userId })
