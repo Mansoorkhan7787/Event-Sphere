@@ -24,6 +24,10 @@ export const eventService = {
       : await apiClient.get(endpoints.events.root, { params })
     return { ...response, data: response.data.map(expoView) }
   },
+  getAllForAnalytics: async () => {
+    const response = env.useMocks ? await delay(collection(events)) : await getAllPages(endpoints.events.root, {})
+    return { ...response, data: response.data.map(expoView) }
+  },
   getById: async (id) => {
     const response = env.useMocks
       ? await delay({ success: true, data: events.find((item) => item.id === id) })

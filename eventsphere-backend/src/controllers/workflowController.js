@@ -383,6 +383,7 @@ export const recordBoothVisit = asyncHandler(async (req, res) => {
       entityType: 'Booth',
       metadata: { source: req.body.source || 'floorPlan' },
     }))
+  if (!recent) req.app.get('io')?.emit('resource:changed', { resource: 'AnalyticsEvent', expoId: booth.expoId })
   sendSuccess(res, {
     statusCode: recent ? 200 : 201,
     message: recent ? 'Booth visit already recorded recently' : 'Booth visit recorded',
@@ -439,17 +440,12 @@ export const analyticsReport = asyncHandler(async (req, res) => {
   if (!expo) throw notFound('Expo')
   const sessionIds = await Session.find({ expoId }).distinct('_id')
   const [
-    events,
     registrations,
     sessionRegistrations,
     approvedExhibitors,
     boothTraffic,
     sessionPopularity,
   ] = await Promise.all([
-    AnalyticsEvent.aggregate([
-      { $match: { expoId } },
-      { $group: { _id: '$eventType', count: { $sum: 1 } } },
-    ]),
     EventRegistration.countDocuments({ expoId, status: { $ne: 'cancelled' } }),
     SessionRegistration.countDocuments({
       status: { $ne: 'cancelled' },
@@ -488,12 +484,16 @@ export const analyticsReport = asyncHandler(async (req, res) => {
     ['event registrations', registrations],
     ['session registrations', sessionRegistrations],
     ['approved exhibitors', approvedExhibitors],
-    ...events.map((item) => [`digital event: ${item._id}`, item.count]),
+    ['booth visits', boothTraffic.reduce((total, item) => total + item.value, 0)],
     ...boothTraffic.map((item) => [item.label, item.value]),
     ...sessionPopularity.map((item) => [item.label, item.value]),
   ]
   const csv = rows
-    .map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(','))
+    .map((row) => row.map((value) => {
+      const text = String(value)
+      const safe = /^\s*[=+@-]/.test(text) ? `'${text}` : text
+      return `"${safe.replaceAll('"', '""')}"`
+    }).join(','))
     .join('\n')
   res
     .set({
