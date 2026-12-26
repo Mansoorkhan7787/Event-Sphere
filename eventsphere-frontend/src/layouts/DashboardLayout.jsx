@@ -82,8 +82,8 @@ export function DashboardLayout({ allowedRole }) {
   return <div className={`dashboard-shell ${sidebarOpen ? '' : 'dashboard-shell--collapsed'}`}>
     <AnimatePresence>{mobileOpen && <motion.button className="sidebar-backdrop" type="button" aria-label="Close navigation" onClick={() => setMobileOpen(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />}</AnimatePresence>
     <aside className={`dashboard-sidebar ${mobileOpen ? 'is-open' : ''}`}>
-      <div className="dashboard-sidebar__brand"><Brand compact={!sidebarOpen} /><button type="button" className="icon-button sidebar-mobile-close" onClick={() => setMobileOpen(false)} aria-label="Close navigation"><X size={19} /></button></div>
-      <div className="workspace-label">{sidebarOpen && <><span>Workspace</span><strong>{allowedRole === 'admin' ? 'EventSphere HQ' : currentUser.company || 'Personal portal'}</strong></>}<ChevronDown size={15} /></div>
+      <div className="dashboard-sidebar__brand"><Brand /><button type="button" className="icon-button sidebar-mobile-close" onClick={() => setMobileOpen(false)} aria-label="Close navigation"><X size={19} /></button></div>
+      <div className="workspace-label"><span>Workspace</span><strong>{allowedRole === 'admin' ? 'EventSphere HQ' : currentUser.company || 'Personal portal'}</strong><ChevronDown size={15} /></div>
       <nav aria-label={`${allowedRole} navigation`}>{items.map(([label, path, Icon]) => <NavLink key={path} to={path} onClick={() => setMobileOpen(false)} title={label}><Icon size={19} /><span>{label}</span>{label === 'Notifications' && unread > 0 && <b>{unread}</b>}</NavLink>)}</nav>
       <div className="dashboard-sidebar__footer">
         {env.useMocks && sidebarOpen && <label className="demo-role"><span>Demo role</span><select value={allowedRole} onChange={(event) => { const role = event.target.value; loginAs(role); window.location.href = `/${role}/dashboard` }}><option value="admin">Organizer</option><option value="exhibitor">Exhibitor</option><option value="attendee">Attendee</option></select></label>}
