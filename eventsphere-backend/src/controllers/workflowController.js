@@ -40,6 +40,10 @@ export const upsertMyProfile = asyncHandler(async (req, res) => {
   sendSuccess(res, { data: profile })
 })
 export const submitApplication = asyncHandler(async (req, res) => {
+  if (!req.body.companyDetails || typeof req.body.companyDetails.companyName !== 'string' || !req.body.companyDetails.companyName.trim())
+    throw badRequest('Company name is required')
+  if (typeof req.body.productsDescription !== 'string' || !req.body.productsDescription.trim())
+    throw badRequest('Please describe your products or services')
   const profile = await profileFor(req.auth.userId)
   const expo = await Expo.findOne({ _id: req.body.expoId, status: 'published' })
   if (!expo) throw notFound('Published expo')

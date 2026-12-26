@@ -7,7 +7,7 @@ import { createApp } from '../src/app.js'
 import { connectDatabase, disconnectDatabase } from '../src/config/database.js'
 import { env } from '../src/config/env.js'
 import { User } from '../src/models/User.js'
-import { AuthSession } from '../src/models/Technical.js'
+import { AuthSession, UploadedFile } from '../src/models/Technical.js'
 import { Expo } from '../src/models/Expo.js'
 import { Session } from '../src/models/Session.js'
 import { Booth } from '../src/models/Booth.js'
@@ -32,7 +32,7 @@ suite('event participation workflow', () => {
     if (mongoose.connection.readyState === 1) {
       if (conversationIds.length) { await Message.deleteMany({ conversationId: { $in: conversationIds } }); await Conversation.deleteMany({ _id: { $in: conversationIds } }) }
       if (sessionId) await SessionRegistration.deleteMany({ sessionId })
-      if (userIds.length) { await Bookmark.deleteMany({ userId: { $in: userIds } }); await Notification.deleteMany({ userId: { $in: userIds } }); await AuthSession.deleteMany({ userId: { $in: userIds } }); await ExhibitorProfile.deleteMany({ userId: { $in: userIds } }) }
+      if (userIds.length) { await UploadedFile.deleteMany({ ownerId: { $in: userIds } }); await Bookmark.deleteMany({ userId: { $in: userIds } }); await Notification.deleteMany({ userId: { $in: userIds } }); await AuthSession.deleteMany({ userId: { $in: userIds } }); await ExhibitorProfile.deleteMany({ userId: { $in: userIds } }) }
       if (expoId) { await BoothReservation.deleteMany({ expoId }); await ExhibitorApplication.deleteMany({ expoId }); await Booth.deleteMany({ expoId }); await Session.deleteMany({ expoId }); await EventRegistration.deleteMany({ expoId }); await AnalyticsEvent.deleteMany({ expoId }); await Expo.deleteOne({ _id: expoId }) }
       if (userIds.length) await User.deleteMany({ _id: { $in: userIds } })
     }
@@ -67,7 +67,18 @@ suite('event participation workflow', () => {
     expect((await organizer.delete(`/api/v1/events/${expoId}`)).status).toBe(409)
     expect((await attendee.get(`/api/v1/analytics/expos/${expoId}/summary`)).status).toBe(403)
     expect((await exhibitor.put('/api/v1/profile/me').send({ companyName: 'Test Company', industry: 'Technology', publicContactEnabled: true })).status).toBe(200)
-    const application = await exhibitor.post('/api/v1/applications/submit').send({ expoId, companyDetails: { companyName: 'Test Company' }, productsDescription: 'Services', documents: [] })
+    const logoBytes = Buffer.from('89504e470d0a1a0a0102', 'hex')
+    const logo = await exhibitor.post('/api/v1/uploads').field('category', 'companyLogo').attach('file', logoBytes, { filename: 'logo.png', contentType: 'image/png' })
+    expect(logo.status).toBe(201)
+    expect((await exhibitor.put('/api/v1/profile/me').send({ companyName: 'Test Company', industry: 'Technology', companyLogoUrl: logo.body.data.url, contactPhone: '03001234567' })).status).toBe(200)
+    const savedProfile = await exhibitor.get('/api/v1/profile/me')
+    expect(savedProfile.body.data.contactPhone).toBe('03001234567')
+    expect((await request(app).get(logo.body.data.url)).body).toEqual(logoBytes)
+    const doc = await exhibitor.post('/api/v1/uploads').field('category', 'applicationDocument').attach('file', Buffer.from('%PDF-1.7 test'), { filename: 'test.pdf', contentType: 'application/pdf' })
+    expect(doc.status).toBe(201)
+    expect((await request(app).get(doc.body.data.url)).status).toBe(403)
+    expect((await organizer.get(doc.body.data.url)).status).toBe(200)
+    const application = await exhibitor.post('/api/v1/applications/submit').send({ expoId, companyDetails: { companyName: 'Test Company' }, productsDescription: 'Services', documents: [doc.body.data.id] })
     expect(application.status).toBe(201)
     expect((await organizer.patch(`/api/v1/applications/${application.body.data.id}/review`).send({ status: 'approved' })).status).toBe(200)
     expect((await organizer.patch(`/api/v1/applications/${application.body.data.id}/review`).send({ status: 'rejected' })).status).toBe(409)

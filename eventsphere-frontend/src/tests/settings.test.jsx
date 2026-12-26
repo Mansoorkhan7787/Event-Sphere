@@ -70,8 +70,9 @@ describe('company profile settings', () => {
     expect(screen.getByLabelText(/Allow public contact/)).toBeChecked()
     await user.clear(screen.getByLabelText('Industry'))
     await user.type(screen.getByLabelText('Industry'), 'Education')
+    await user.type(screen.getByLabelText(/Contact phone/), '03001234567')
     await user.click(screen.getByRole('button', { name: 'Save company profile' }))
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/profile/me', expect.objectContaining({ companyName: 'Example Company', industry: 'Education', contactEmail: 'company@example.test', publicContactEnabled: true })))
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/profile/me', expect.objectContaining({ companyName: 'Example Company', industry: 'Education', contactEmail: 'company@example.test', contactPhone: '03001234567', publicContactEnabled: true })))
   })
   it('shows a retry state when the profile cannot load', async () => {
     vi.spyOn(apiClient, 'get').mockRejectedValue({ message: 'Database is not connected' })
