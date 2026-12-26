@@ -63,10 +63,10 @@ export const sessionService = {
   getByEvent: async (id) => {
     const response = env.useMocks
       ? await delay(collection(sessions))
-      : await apiClient.get('/sessions', { params: { expoId: id, limit: 100 } })
+      : await getAllPages('/sessions', { expoId: id })
     return {
       ...response,
-      data: response.data.map((session) => ({
+      data: [...response.data].sort((a, b) => new Date(a.startTime) - new Date(b.startTime)).map((session) => ({
         ...session,
         id: session.id || session._id,
         type: session.sessionType || session.type,
