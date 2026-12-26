@@ -50,6 +50,12 @@ suite('event participation workflow', () => {
     }
     const event = await organizer.post('/api/v1/events').send({ organizerId: admin.id, title: 'Test Expo', slug: `test-${id}`, description: 'Test event', category: 'Technology', venue: 'Hall', city: 'Karachi', startDate: '2030-01-10', endDate: '2030-01-11', maxAttendees: 25, status: 'published' })
     expect(event.status).toBe(201); expoId = event.body.data.id
+    const removableExpo = await organizer.post('/api/v1/events').send({ title: 'Temporary Expo', slug: `delete-${id}`, description: 'Temporary test', category: 'Technology', venue: 'Hall', city: 'Karachi', startDate: '2030-01-10', endDate: '2030-01-11', maxAttendees: 25, status: 'draft' })
+    expect(removableExpo.status).toBe(201)
+    const tempId = removableExpo.body.data.id
+    expect((await organizer.patch(`/api/v1/events/${tempId}`).send({ title: 'Edited Temporary Expo' })).body.data.title).toBe('Edited Temporary Expo')
+    expect((await organizer.delete(`/api/v1/events/${tempId}`)).status).toBe(200)
+    expect((await organizer.get(`/api/v1/events/${tempId}`)).status).toBe(404)
     expect((await attendee.post(`/api/v1/registrations/events/${expoId}`)).status).toBe(201)
     expect((await exhibitor.put('/api/v1/profile/me').send({ companyName: 'Test Company', industry: 'Technology', publicContactEnabled: true })).status).toBe(200)
     const application = await exhibitor.post('/api/v1/applications/submit').send({ expoId, companyDetails: { companyName: 'Test Company' }, productsDescription: 'Services', documents: [] })
