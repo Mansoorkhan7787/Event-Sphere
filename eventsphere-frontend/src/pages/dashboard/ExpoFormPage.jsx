@@ -5,17 +5,22 @@ import { toast } from 'sonner'
 import { Button, EmptyState, PageHeader } from '../../components/ui'
 import { eventService } from '../../services'
 
-const dateValue = (value) => value ? new Date(value).toISOString().slice(0, 10) : ''
+const dateValue = (value) => (value ? new Date(value).toISOString().slice(0, 10) : '')
 
 export function ExpoFormPage({ edit = false }) {
   const { eventId } = useParams()
   const navigate = useNavigate()
   const client = useQueryClient()
   const [formError, setFormError] = useState('')
-  const query = useQuery({ queryKey: ['event', eventId], queryFn: () => eventService.getById(eventId), enabled: edit })
+  const query = useQuery({
+    queryKey: ['event', eventId],
+    queryFn: () => eventService.getById(eventId),
+    enabled: edit,
+  })
   const event = query.data?.data
   const save = useMutation({
-    mutationFn: (payload) => edit ? eventService.update(eventId, payload) : eventService.create(payload),
+    mutationFn: (payload) =>
+      edit ? eventService.update(eventId, payload) : eventService.create(payload),
     onSuccess: (response) => {
       client.invalidateQueries({ queryKey: ['resources', 'events'] })
       client.invalidateQueries({ queryKey: ['dashboard'] })
@@ -23,49 +28,300 @@ export function ExpoFormPage({ edit = false }) {
       toast.success(edit ? 'Expo updated' : 'Expo created')
       navigate(`/admin/events/${response.data.id || eventId}`)
     },
-    onError: (error) => setFormError(error.message || 'Unable to save this expo. Please try again.'),
+    onError: (error) =>
+      setFormError(error.message || 'Unable to save this expo. Please try again.'),
   })
-  if (edit && query.isLoading) return <div className="route-loader"><span /><p>Loading expo…</p></div>
-  if (edit && (query.isError || !event?.id)) return <EmptyState title="Unable to load this expo" description={query.error?.message || 'The expo could not be found.'} action={<Link className="button button--secondary" to="/admin/events">Back to expos</Link>} />
+  if (edit && query.isLoading)
+    return (
+      <div className="route-loader">
+        <span />
+        <p>Loading expo…</p>
+      </div>
+    )
+  if (edit && (query.isError || !event?.id))
+    return (
+      <EmptyState
+        title="Unable to load this expo"
+        description={query.error?.message || 'The expo could not be found.'}
+        action={
+          <Link className="button button--secondary" to="/admin/events">
+            Back to expos
+          </Link>
+        }
+      />
+    )
 
   const submit = (e) => {
     e.preventDefault()
     const values = Object.fromEntries(new FormData(e.currentTarget))
-    const slug = edit ? event.slug : values.title.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-    if (!slug || !values.title.trim() || !values.description.trim() || !values.category.trim() || !values.venue.trim() || !values.city.trim()) { setFormError('Please complete all required fields. The title must include letters or numbers.'); return }
-    if (values.endDate < values.startDate) { setFormError('The end date must be on or after the start date.'); return }
-    if ([values.applicationDeadline, values.registrationDeadline].some((date) => date && date > values.startDate)) { setFormError('Registration and application deadlines must be on or before the start date.'); return }
-    if (values.openingTime && values.closingTime && values.closingTime <= values.openingTime) { setFormError('Closing time must be later than opening time.'); return }
+    const slug = edit
+      ? event.slug
+      : values.title
+          .toLowerCase()
+          .trim()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '')
+    if (
+      !slug ||
+      !values.title.trim() ||
+      !values.description.trim() ||
+      !values.category.trim() ||
+      !values.venue.trim() ||
+      !values.city.trim()
+    ) {
+      setFormError(
+        'Please complete all required fields. The title must include letters or numbers.',
+      )
+      return
+    }
+    if (values.endDate < values.startDate) {
+      setFormError('The end date must be on or after the start date.')
+      return
+    }
+    if (
+      [values.applicationDeadline, values.registrationDeadline].some(
+        (date) => date && date > values.startDate,
+      )
+    ) {
+      setFormError('Registration and application deadlines must be on or before the start date.')
+      return
+    }
+    if (values.openingTime && values.closingTime && values.closingTime <= values.openingTime) {
+      setFormError('Closing time must be later than opening time.')
+      return
+    }
     setFormError('')
-    const payload = { ...values, title: values.title.trim(), slug, maxAttendees: Number(values.maxAttendees) }
+    const payload = {
+      ...values,
+      title: values.title.trim(),
+      slug,
+      maxAttendees: Number(values.maxAttendees),
+    }
     // An empty HTML date field cannot be cast as a MongoDB date.
     payload.applicationDeadline = values.applicationDeadline || null
     payload.registrationDeadline = values.registrationDeadline || null
     save.mutate(payload)
   }
-  return <div className="dashboard-page expo-editor">
-    <Link className="back-link" to="/admin/events">← Back to expos</Link>
-    <PageHeader eyebrow={edit ? 'Expo management / Edit' : 'Expo management / Create'} title={edit ? `Edit ${event.title}` : 'Create an expo'} description="Start with the essentials, then add your floor plan and sessions." />
-    <div className="expo-editor__layout">
-      <form className="management-form expo-editor__form" onSubmit={submit}>
-        <section className="expo-editor__section"><div className="expo-editor__heading"><span>01</span><div><h2>Expo details</h2><p>Introduce your event to attendees and exhibitors.</p></div></div><div className="expo-editor__fields">
-          <label><span>Expo title *</span><input name="title" required maxLength="180" placeholder="e.g. Karachi Technology Expo" defaultValue={event?.title} /></label>
-          <label><span>Description *</span><textarea name="description" required rows="5" placeholder="Tell visitors what to expect at your expo." defaultValue={event?.description} /></label>
-          <div className="field-row"><label><span>Category *</span><input name="category" required placeholder="e.g. Technology" defaultValue={event?.category} /></label><label><span>Theme</span><input name="theme" placeholder="e.g. Building the future" defaultValue={event?.theme} /></label></div>
-        </div></section>
-        <section className="expo-editor__section"><div className="expo-editor__heading"><span>02</span><div><h2>Location and schedule</h2><p>Choose when and where the expo will take place.</p></div></div><div className="expo-editor__fields">
-          <div className="field-row"><label><span>Venue *</span><input name="venue" required placeholder="e.g. Expo Centre" defaultValue={event?.venue} /></label><label><span>City *</span><input name="city" required placeholder="e.g. Karachi" defaultValue={event?.city} /></label></div>
-          <div className="field-row"><label><span>Start date *</span><input name="startDate" type="date" required defaultValue={dateValue(event?.startDate)} /></label><label><span>End date *</span><input name="endDate" type="date" required defaultValue={dateValue(event?.endDate)} /></label></div>
-          <div className="field-row"><label><span>Opening time</span><input name="openingTime" type="time" defaultValue={event?.openingTime || '09:00'} /></label><label><span>Closing time</span><input name="closingTime" type="time" defaultValue={event?.closingTime || '18:00'} /></label></div>
-        </div></section>
-        <section className="expo-editor__section"><div className="expo-editor__heading"><span>03</span><div><h2>Participation</h2><p>Set capacity, optional deadlines and visibility.</p></div></div><div className="expo-editor__fields">
-          <div className="field-row"><label><span>Maximum attendees *</span><input name="maxAttendees" type="number" min="1" required defaultValue={event?.maxAttendees || 1000} /></label><label><span>Status</span><select name="status" defaultValue={event?.status || 'draft'}><option value="draft">Draft — visible to organizers</option><option value="published">Published — visible to visitors</option><option value="ongoing">Ongoing</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label></div>
-          <div className="field-row"><label><span>Registration deadline</span><input name="registrationDeadline" type="date" defaultValue={dateValue(event?.registrationDeadline)} /></label><label><span>Exhibitor application deadline</span><input name="applicationDeadline" type="date" defaultValue={dateValue(event?.applicationDeadline)} /></label></div>
-        </div></section>
-        {formError && <p className="expo-editor__error" role="alert">{formError}</p>}
-        <footer className="form-actions"><Button type="button" variant="ghost" onClick={() => navigate('/admin/events')}>Cancel</Button><Button type="submit" loading={save.isPending}>{edit ? 'Save changes' : 'Create expo'}</Button></footer>
-      </form>
-      <aside className="expo-editor__guide"><span className="eyebrow">Getting started</span><h2>Your expo, step by step</h2><ol><li><strong>Enter the details</strong><p>Add a title, venue and dates. Save as a draft while you plan.</p></li><li><strong>Build your floor plan</strong><p>Add halls and booths from the expo overview.</p></li><li><strong>Add sessions</strong><p>Create the schedule and assign speakers and locations.</p></li><li><strong>Publish your expo</strong><p>When ready, edit the expo and select Published.</p></li></ol><p className="expo-editor__note">Fields marked * are required.</p></aside>
+  return (
+    <div className="dashboard-page expo-editor">
+      <Link className="back-link" to="/admin/events">
+        ← Back to expos
+      </Link>
+      <PageHeader
+        eyebrow={edit ? 'Expo management / Edit' : 'Expo management / Create'}
+        title={edit ? `Edit ${event.title}` : 'Create an expo'}
+        description="Start with the essentials, then add your floor plan and sessions."
+      />
+      <div className="expo-editor__layout">
+        <form className="management-form expo-editor__form" onSubmit={submit}>
+          <section className="expo-editor__section">
+            <div className="expo-editor__heading">
+              <span>01</span>
+              <div>
+                <h2>Expo details</h2>
+                <p>Introduce your event to attendees and exhibitors.</p>
+              </div>
+            </div>
+            <div className="expo-editor__fields">
+              <label>
+                <span>Expo title *</span>
+                <input
+                  name="title"
+                  required
+                  maxLength="180"
+                  placeholder="e.g. Karachi Technology Expo"
+                  defaultValue={event?.title}
+                />
+              </label>
+              <label>
+                <span>Description *</span>
+                <textarea
+                  name="description"
+                  required
+                  rows="5"
+                  placeholder="Tell visitors what to expect at your expo."
+                  defaultValue={event?.description}
+                />
+              </label>
+              <div className="field-row">
+                <label>
+                  <span>Category *</span>
+                  <input
+                    name="category"
+                    required
+                    placeholder="e.g. Technology"
+                    defaultValue={event?.category}
+                  />
+                </label>
+                <label>
+                  <span>Theme</span>
+                  <input
+                    name="theme"
+                    placeholder="e.g. Building the future"
+                    defaultValue={event?.theme}
+                  />
+                </label>
+              </div>
+            </div>
+          </section>
+          <section className="expo-editor__section">
+            <div className="expo-editor__heading">
+              <span>02</span>
+              <div>
+                <h2>Location and schedule</h2>
+                <p>Choose when and where the expo will take place.</p>
+              </div>
+            </div>
+            <div className="expo-editor__fields">
+              <div className="field-row">
+                <label>
+                  <span>Venue *</span>
+                  <input
+                    name="venue"
+                    required
+                    placeholder="e.g. Expo Centre"
+                    defaultValue={event?.venue}
+                  />
+                </label>
+                <label>
+                  <span>City *</span>
+                  <input
+                    name="city"
+                    required
+                    placeholder="e.g. Karachi"
+                    defaultValue={event?.city}
+                  />
+                </label>
+              </div>
+              <div className="field-row">
+                <label>
+                  <span>Start date *</span>
+                  <input
+                    name="startDate"
+                    type="date"
+                    required
+                    defaultValue={dateValue(event?.startDate)}
+                  />
+                </label>
+                <label>
+                  <span>End date *</span>
+                  <input
+                    name="endDate"
+                    type="date"
+                    required
+                    defaultValue={dateValue(event?.endDate)}
+                  />
+                </label>
+              </div>
+              <div className="field-row">
+                <label>
+                  <span>Opening time</span>
+                  <input
+                    name="openingTime"
+                    type="time"
+                    defaultValue={event?.openingTime || '09:00'}
+                  />
+                </label>
+                <label>
+                  <span>Closing time</span>
+                  <input
+                    name="closingTime"
+                    type="time"
+                    defaultValue={event?.closingTime || '18:00'}
+                  />
+                </label>
+              </div>
+            </div>
+          </section>
+          <section className="expo-editor__section">
+            <div className="expo-editor__heading">
+              <span>03</span>
+              <div>
+                <h2>Participation</h2>
+                <p>Set capacity, optional deadlines and visibility.</p>
+              </div>
+            </div>
+            <div className="expo-editor__fields">
+              <div className="field-row">
+                <label>
+                  <span>Maximum attendees *</span>
+                  <input
+                    name="maxAttendees"
+                    type="number"
+                    min="1"
+                    required
+                    defaultValue={event?.maxAttendees || 1000}
+                  />
+                </label>
+                <label>
+                  <span>Status</span>
+                  <select name="status" defaultValue={event?.status || 'draft'}>
+                    <option value="draft">Draft — visible to organizers</option>
+                    <option value="published">Published — visible to visitors</option>
+                    <option value="ongoing">Ongoing</option>
+                    <option value="completed">Completed</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                </label>
+              </div>
+              <div className="field-row">
+                <label>
+                  <span>Registration deadline</span>
+                  <input
+                    name="registrationDeadline"
+                    type="date"
+                    defaultValue={dateValue(event?.registrationDeadline)}
+                  />
+                </label>
+                <label>
+                  <span>Exhibitor application deadline</span>
+                  <input
+                    name="applicationDeadline"
+                    type="date"
+                    defaultValue={dateValue(event?.applicationDeadline)}
+                  />
+                </label>
+              </div>
+            </div>
+          </section>
+          {formError && (
+            <p className="expo-editor__error" role="alert">
+              {formError}
+            </p>
+          )}
+          <footer className="form-actions">
+            <Button type="button" variant="ghost" onClick={() => navigate('/admin/events')}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={save.isPending}>
+              {edit ? 'Save changes' : 'Create expo'}
+            </Button>
+          </footer>
+        </form>
+        <aside className="expo-editor__guide">
+          <span className="eyebrow">Getting started</span>
+          <h2>Your expo, step by step</h2>
+          <ol>
+            <li>
+              <strong>Enter the details</strong>
+              <p>Add a title, venue and dates. Save as a draft while you plan.</p>
+            </li>
+            <li>
+              <strong>Build your floor plan</strong>
+              <p>Add booth spaces on the floor plan from the expo overview.</p>
+            </li>
+            <li>
+              <strong>Add sessions</strong>
+              <p>Create the schedule and assign speakers and locations.</p>
+            </li>
+            <li>
+              <strong>Publish your expo</strong>
+              <p>When ready, edit the expo and select Published.</p>
+            </li>
+          </ol>
+          <p className="expo-editor__note">Fields marked * are required.</p>
+        </aside>
+      </div>
     </div>
-  </div>
+  )
 }
