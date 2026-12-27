@@ -32,7 +32,7 @@ suite('registration persistence', () => {
       agents[role] = agent
       const email = `${role}-${randomUUID()}@example.test`
       const result = await agent.post('/api/v1/auth/register').send({
-        fullName: 'Registration Test',
+        fullName: 'Registration Test User',
         email,
         password: 'ValidPass123',
         role,

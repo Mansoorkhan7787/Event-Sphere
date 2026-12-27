@@ -25,8 +25,9 @@ const registerSchema = z
     fullName: z
       .string()
       .trim()
-      .min(2, 'Enter at least 2 characters.')
-      .max(120, 'Use no more than 120 characters.'),
+      .max(120, 'Use no more than 120 characters.')
+      .refine((name) => name.split(/\s+/).filter(Boolean).length >= 3, 'Enter at least 3 words.')
+      .refine((name) => name.split(/\s+/).filter(Boolean).length <= 30, 'Use no more than 30 words.'),
     email: z.string().trim().email('Enter a valid email address.').max(254),
     role: z.enum(['exhibitor', 'attendee']),
     password: registrationPassword,
@@ -171,7 +172,8 @@ export function RegisterPage() {
         <p>Organizer accounts are provisioned securely by the backend.</p>
       </div>
       <form onSubmit={handleSubmit(submit)}>
-        <Field label="Full name" error={errors.fullName} {...register('fullName')} />
+        <Field label="Full name" autoComplete="name" error={errors.fullName} {...register('fullName')} />
+        <small>Enter 3 to 30 words, up to 120 characters.</small>
         <Field label="Email address" type="email" error={errors.email} {...register('email')} />
         <fieldset className="role-selector role-selector--cards">
           <legend>I want to join as</legend>

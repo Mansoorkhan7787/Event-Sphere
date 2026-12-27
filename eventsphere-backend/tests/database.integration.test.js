@@ -36,7 +36,7 @@ suite('Atlas integration', () => {
   it('registers a real attendee, creates a session and reads it back', async () => {
     agent = request.agent(app)
     const registration = await agent.post('/api/v1/auth/register').send({
-      fullName: 'Integration User',
+      fullName: 'Integration Test User',
       email,
       password: 'IntegrationPassword!2026',
       role: 'attendee',
@@ -92,7 +92,7 @@ suite('Atlas integration', () => {
 
   it('enforces normalized unique email addresses', async () => {
     const duplicate = await request(app).post('/api/v1/auth/register').send({
-      fullName: 'Duplicate User',
+      fullName: 'Duplicate Test User',
       email: email.toUpperCase(),
       password: 'IntegrationPassword!2026',
       role: 'attendee',

@@ -87,7 +87,7 @@ suite('event participation workflow', () => {
       [exhibitor, 'exhibitor'],
     ]) {
       const result = await agent.post('/api/v1/auth/register').send({
-        fullName: `Test ${role}`,
+        fullName: `Test ${role} User`,
         email: `${role}-${id}@example.test`,
         password,
         role,
