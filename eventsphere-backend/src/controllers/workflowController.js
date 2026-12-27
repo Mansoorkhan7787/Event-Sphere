@@ -353,6 +353,8 @@ export const toggleBookmark = asyncHandler(async (req, res) => {
     req.app.get('io')?.to(`user:${req.auth.userId}`).emit('resource:changed', {})
     return sendSuccess(res, { message: 'Bookmark removed', data: null })
   }
+  if (!(await Session.exists({ _id: req.params.sessionId, status: 'scheduled' })))
+    throw notFound('Scheduled session')
   const data = await Bookmark.create({
     userId: req.auth.userId,
     sessionId: req.params.sessionId,

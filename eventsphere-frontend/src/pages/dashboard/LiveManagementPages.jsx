@@ -161,6 +161,10 @@ export function SessionDetailPage() {
     queryKey: ['session-registration', sessionId],
     queryFn: () => apiClient.get('/registrations/sessions', { params: { sessionId, status: 'confirmed', limit: 1 } }),
   })
+  const bookmarkQuery = useQuery({
+    queryKey: ['session-bookmark', sessionId],
+    queryFn: () => apiClient.get('/bookmarks', { params: { sessionId, limit: 1 } }),
+  })
   const session = unwrap(query)
   const register = useMutation({
     mutationFn: () => registrationService.registerSession(sessionId),
@@ -173,7 +177,11 @@ export function SessionDetailPage() {
   })
   const bookmark = useMutation({
     mutationFn: () => registrationService.toggleBookmark(sessionId),
-    onSuccess: (response) => toast.success(response.message),
+    onSuccess: (response) => {
+      queryClient.invalidateQueries({ queryKey: ['session-bookmark', sessionId] })
+      queryClient.invalidateQueries({ queryKey: ['bookmarks'] })
+      toast.success(response.message)
+    },
     onError: (error) => toast.error(error.message),
   })
   if (query.isLoading)
@@ -225,9 +233,13 @@ export function SessionDetailPage() {
               {registrationQuery.data?.data?.length ? 'Registration confirmed' : 'Register for session'}
             </Button>
           )}
-          <Button variant="secondary" onClick={() => bookmark.mutate()}>
-            <Bookmark size={17} /> Toggle bookmark
-          </Button>
+          {bookmarkQuery.isError ? (
+            <Button variant="secondary" onClick={() => bookmarkQuery.refetch()}>Retry bookmark status</Button>
+          ) : (
+            <Button variant="secondary" onClick={() => bookmark.mutate()} loading={bookmarkQuery.isLoading || bookmark.isPending}>
+              <Bookmark size={17} /> {bookmarkQuery.data?.data?.length ? 'Remove bookmark' : 'Bookmark and enable reminder'}
+            </Button>
+          )}
         </aside>
       </div>
     </div>
