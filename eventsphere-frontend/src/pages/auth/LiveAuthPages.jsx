@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { CheckCircle2, KeyRound, Mail } from 'lucide-react'
+import { CheckCircle2, Eye, EyeOff, KeyRound, Mail } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -38,11 +38,25 @@ const registerSchema = z
     message: 'Passwords do not match.',
   })
 
-function Field({ label, error, ...props }) {
+function Field({ label, error, type, ...props }) {
+  const [showPassword, setShowPassword] = useState(false)
+  const isPassword = type === 'password'
   return (
-    <label>
+    <label className={isPassword ? 'password-field' : undefined}>
       <span>{label}</span>
-      <input {...props} />
+      {isPassword ? (
+        <div>
+          <input {...props} type={showPassword ? 'text' : 'password'} />
+          <button
+            type="button"
+            aria-label={`${showPassword ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
+            aria-pressed={showPassword}
+            onClick={() => setShowPassword((visible) => !visible)}
+          >
+            {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+          </button>
+        </div>
+      ) : <input {...props} type={type} />}
       {error && <small className="field-error">{error.message}</small>}
     </label>
   )

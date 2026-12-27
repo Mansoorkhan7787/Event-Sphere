@@ -30,6 +30,23 @@ async function completeForm(user, password = 'ValidPass123') {
 }
 
 describe('live registration', () => {
+  it('shows and hides each password independently without losing its value', async () => {
+    const user = userEvent.setup()
+    renderRegistration()
+    const password = screen.getByLabelText('Password', { exact: true })
+    const confirmation = screen.getByLabelText('Confirm password', { exact: true })
+    await user.type(password, 'ValidPass123')
+    await user.type(confirmation, 'ValidPass123')
+    await user.click(screen.getByRole('button', { name: 'Show password' }))
+    expect(password).toHaveAttribute('type', 'text')
+    expect(confirmation).toHaveAttribute('type', 'password')
+    await user.click(screen.getByRole('button', { name: 'Show confirm password' }))
+    expect(confirmation).toHaveAttribute('type', 'text')
+    await user.click(screen.getByRole('button', { name: 'Hide password' }))
+    expect(password).toHaveAttribute('type', 'password')
+    expect(password).toHaveValue('ValidPass123')
+    expect(confirmation).toHaveValue('ValidPass123')
+  })
   it('explains a password rejected by the backend policy before submitting', async () => {
     const register = vi.fn()
     useAppStore.setState({ registerAccount: register })
