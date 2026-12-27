@@ -57,6 +57,11 @@ export function resourceRoutes(Model, options) {
         if (!owned) throw forbidden('You can only manage your own records')
       }
       req.body[options.ownerField] = req.auth.userId
+      if (Model.modelName === 'Feedback') {
+        delete req.body.status
+        delete req.body.adminResponse
+        delete req.body.resolvedBy
+      }
       next()
     } catch (error) { next(error) }
   }
@@ -64,7 +69,7 @@ export function resourceRoutes(Model, options) {
   router.get('/:id', readAuth, scopeRead, controller.get)
   if (options.readOnly) return router
   router.post('/', authenticate, authorize(...(options.writeRoles || ['admin'])), scopeOwner, scopeExhibitor, controller.create)
-  router.patch('/:id', authenticate, authorize(...(options.writeRoles || ['admin'])), scopeOwner, scopeExhibitor, controller.update)
-  router.delete('/:id', authenticate, authorize(...(options.writeRoles || ['admin'])), scopeOwner, scopeExhibitor, controller.remove)
+  router.patch('/:id', authenticate, authorize(...(options.changeRoles || options.writeRoles || ['admin'])), scopeOwner, scopeExhibitor, controller.update)
+  router.delete('/:id', authenticate, authorize(...(options.changeRoles || options.writeRoles || ['admin'])), scopeOwner, scopeExhibitor, controller.remove)
   return router
 }

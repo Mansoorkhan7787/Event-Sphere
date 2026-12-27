@@ -25,5 +25,5 @@ domainRoutes.use('/sessions', resourceRoutes(Session, { name: 'Session', publicR
 domainRoutes.use('/registrations/events', resourceRoutes(EventRegistration, { name: 'Event registration', filters: ['expoId', 'attendeeId', 'status'], writeRoles: ['admin'], ownerField: 'attendeeId' }))
 domainRoutes.use('/registrations/sessions', resourceRoutes(SessionRegistration, { name: 'Session registration', filters: ['sessionId', 'attendeeId', 'status'], writeRoles: ['admin'], ownerField: 'attendeeId' }))
 domainRoutes.use('/bookmarks', resourceRoutes(Bookmark, { name: 'Bookmark', filters: ['userId', 'sessionId'], writeRoles: ['admin'], ownerField: 'userId' }))
-domainRoutes.use('/feedback', resourceRoutes(Feedback, { name: 'Feedback', filters: ['expoId', 'userId', 'status', 'category'], writeRoles: ['admin', 'attendee', 'exhibitor'], ownerField: 'userId' }))
+domainRoutes.use('/feedback', resourceRoutes(Feedback, { name: 'Feedback', filters: ['expoId', 'userId', 'status', 'category'], writeRoles: ['admin', 'attendee', 'exhibitor'], changeRoles: ['admin'], ownerField: 'userId' }))
 domainRoutes.use('/notifications', resourceRoutes(Notification, { name: 'Notification', filters: ['userId', 'isRead', 'type'], writeRoles: ['admin'] }))
