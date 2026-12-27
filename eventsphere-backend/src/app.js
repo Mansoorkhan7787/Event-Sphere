@@ -19,6 +19,7 @@ import { userRoutes } from './routes/userRoutes.js'
 import { historyRoutes } from './routes/historyRoutes.js'
 import { eventCatalogueRoutes, globalCatalogueRoutes } from './routes/eventCatalogueRoutes.js'
 import { forbidden } from './errors/AppError.js'
+import { contactRoutes } from './routes/contactRoutes.js'
 
 export const createApp = () => {
   const app = express()
@@ -65,6 +66,7 @@ export const createApp = () => {
     swaggerUi.setup(openapi, { customSiteTitle: 'EventSphere API Docs' }),
   )
   app.use('/api/v1/auth', authRouter)
+  app.use('/api/v1/contact', contactRoutes)
   app.use('/api/v1/conversations', messagingRoutes)
   app.use('/api/v1/notifications', notificationRoutes)
   app.use('/api/v1/uploads', uploadRoutes)

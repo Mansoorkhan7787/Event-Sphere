@@ -10,11 +10,25 @@ import { CompanyProfileSettings } from './CompanyProfileSettings'
 
 export function SupportPage({ admin = false }) {
   const client = useQueryClient()
+  const [feedbackPage, setFeedbackPage] = useState(1)
+  const [contactPage, setContactPage] = useState(1)
   const query = useQuery({
-    queryKey: ['feedback'],
-    queryFn: () => apiClient.get('/feedback', { params: { limit: 100 } }),
+    queryKey: ['feedback', feedbackPage],
+    queryFn: () => apiClient.get('/feedback', { params: { limit: 25, page: feedbackPage } }),
   })
-  const records = query.data?.data || []
+  const inquiries = useQuery({
+    queryKey: ['contact-inquiries', contactPage],
+    queryFn: () => apiClient.get('/contact', { params: { limit: 25, page: contactPage } }),
+    enabled: admin,
+  })
+  const records = [
+    ...(query.data?.data || []).map((record) => ({ ...record, source: 'feedback' })),
+    ...(inquiries.data?.data || []).map((record) => ({
+      ...record,
+      source: 'contact',
+      category: 'Website inquiry',
+    })),
+  ].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
   const submit = useMutation({
     mutationFn: (form) => {
       const values = Object.fromEntries(new FormData(form))
@@ -33,8 +47,14 @@ export function SupportPage({ admin = false }) {
     onError: (error) => toast.error(error.message),
   })
   const resolve = useMutation({
-    mutationFn: (id) => apiClient.patch(`/feedback/${id}`, { status: 'resolved' }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['feedback'] }),
+    mutationFn: (item) =>
+      item.source === 'contact'
+        ? apiClient.patch(`/contact/${item.id}/resolve`)
+        : apiClient.patch(`/feedback/${item.id}`, { status: 'resolved' }),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ['feedback'] })
+      client.invalidateQueries({ queryKey: ['contact-inquiries'] })
+    },
     onError: (error) => toast.error(error.message),
   })
   if (admin)
@@ -46,8 +66,22 @@ export function SupportPage({ admin = false }) {
           description="Review suggestions and issues submitted by users."
         />
         <section className="resource-panel">
-          {query.isLoading && <p>Loading support requests…</p>}
-          {query.isError && <div role="alert"><p>Could not load support requests. Please try again.</p><Button type="button" variant="secondary" onClick={() => query.refetch()}>Retry</Button></div>}
+          {(query.isLoading || inquiries.isLoading) && <p>Loading support requests…</p>}
+          {(query.isError || inquiries.isError) && (
+            <div role="alert">
+              <p>Could not load all support requests. Please try again.</p>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  query.refetch()
+                  inquiries.refetch()
+                }}
+              >
+                Retry
+              </Button>
+            </div>
+          )}
           <div className="resource-list">
             {records.map((item) => (
               <article key={item.id}>
@@ -57,6 +91,11 @@ export function SupportPage({ admin = false }) {
                 <div className="resource-list__primary">
                   <strong>{item.subject}</strong>
                   <small>{item.category}</small>
+                  {item.source === 'contact' && (
+                    <small>
+                      {item.fullName} · {item.email}
+                    </small>
+                  )}
                 </div>
                 <span className="resource-list__context">{item.description}</span>
                 <StatusBadge status={item.status} />
@@ -65,15 +104,50 @@ export function SupportPage({ admin = false }) {
                   size="sm"
                   variant="secondary"
                   disabled={item.status === 'resolved' || resolve.isPending}
-                  onClick={() => resolve.mutate(item.id)}
+                  onClick={() => resolve.mutate(item)}
                 >
                   Resolve
                 </Button>
               </article>
             ))}
           </div>
-          {!query.isLoading && !query.isError && !records.length && (
-            <EmptyState title="No support requests" description="The queue is currently clear." />
+          {!query.isLoading &&
+            !inquiries.isLoading &&
+            !query.isError &&
+            !inquiries.isError &&
+            !records.length && (
+              <EmptyState title="No support requests" description="The queue is currently clear." />
+            )}
+          {[
+            ['Account feedback', feedbackPage, setFeedbackPage, query.data?.pagination?.pages],
+            ['Website inquiries', contactPage, setContactPage, inquiries.data?.pagination?.pages],
+          ].map(
+            ([label, page, setPage, pages]) =>
+              pages > 1 && (
+                <div className="event-history__pagination" key={label}>
+                  <span>
+                    {label}: page {page} of {pages}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    aria-label={`Previous ${label} page`}
+                    disabled={page <= 1}
+                    onClick={() => setPage(page - 1)}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    aria-label={`Next ${label} page`}
+                    disabled={page >= pages}
+                    onClick={() => setPage(page + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              ),
           )}
         </section>
       </div>
@@ -122,7 +196,11 @@ export function SupportPage({ admin = false }) {
             ))}
           </select>
         </label>
-        {submit.isError && <p role="alert">{submit.error?.message || 'Could not submit your request. Please try again.'}</p>}
+        {submit.isError && (
+          <p role="alert">
+            {submit.error?.message || 'Could not submit your request. Please try again.'}
+          </p>
+        )}
         <Button type="submit" loading={submit.isPending} disabled={submit.isPending}>
           Submit request
         </Button>

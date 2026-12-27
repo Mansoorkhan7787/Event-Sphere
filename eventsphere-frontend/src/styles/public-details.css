@@ -787,6 +787,11 @@ select:focus {
   display: grid;
   gap: 18px;
 }
+.contact-form__error {
+  margin: 0;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
 .contact-form > .button {
   justify-self: start;
 }

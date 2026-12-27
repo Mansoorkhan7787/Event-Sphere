@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { ArrowUpRight, CheckCircle2, Mail, MapPin, Phone } from 'lucide-react'
+import { ArrowUpRight, CheckCircle2, MapPin } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '../../components/ui'
+import { apiClient } from '../../api/axiosClient'
 
 const content = {
   about: {
@@ -101,10 +102,22 @@ function EditorialPage({ eyebrow, title, intro, sections }) {
 
 export function ContactPage() {
   const [sent, setSent] = useState(false)
-  const submit = (event) => {
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const submit = async (event) => {
     event.preventDefault()
-    setSent(true)
-    toast.success('Inquiry recorded in demo mode')
+    const values = Object.fromEntries(new FormData(event.currentTarget))
+    setError('')
+    setPending(true)
+    try {
+      await apiClient.post('/contact', values)
+      setSent(true)
+      toast.success('Your inquiry has been submitted')
+    } catch (failure) {
+      setError(failure.message || 'Unable to send your inquiry. Please try again.')
+    } finally {
+      setPending(false)
+    }
   }
   return (
     <section className="contact-page">
@@ -112,16 +125,10 @@ export function ContactPage() {
         <span className="eyebrow">Contact EventSphere</span>
         <h1>Let’s make the next event easier to run.</h1>
         <p>
-          Tell us what you’re planning or what you need help with. This development form simulates
-          submission locally.
+          Tell us what you’re planning or what you need help with. Our team will review your
+          inquiry.
         </p>
         <div>
-          <span>
-            <Mail /> hello@eventsphere.example
-          </span>
-          <span>
-            <Phone /> +92 21 0000 0000
-          </span>
           <span>
             <MapPin /> Karachi, Pakistan
           </span>
@@ -132,10 +139,7 @@ export function ContactPage() {
           <div className="success-panel">
             <CheckCircle2 />
             <h2>Thanks — your inquiry is noted.</h2>
-            <p>
-              In the production application, this confirmation will be issued only after the backend
-              accepts the request.
-            </p>
+            <p>Your inquiry has been received by the support team.</p>
             <Button type="button" onClick={() => setSent(false)}>
               Send another inquiry
             </Button>
@@ -145,16 +149,30 @@ export function ContactPage() {
             <div className="field-row">
               <label>
                 <span>Full name</span>
-                <input required placeholder="Your name" />
+                <input
+                  name="fullName"
+                  required
+                  minLength={2}
+                  maxLength={120}
+                  autoComplete="name"
+                  placeholder="Your name"
+                />
               </label>
               <label>
                 <span>Work email</span>
-                <input type="email" required placeholder="name@company.com" />
+                <input
+                  name="email"
+                  type="email"
+                  required
+                  maxLength={254}
+                  autoComplete="email"
+                  placeholder="name@company.com"
+                />
               </label>
             </div>
             <label>
               <span>Subject</span>
-              <select required defaultValue="">
+              <select name="subject" required defaultValue="">
                 <option value="" disabled>
                   Select a topic
                 </option>
@@ -166,9 +184,21 @@ export function ContactPage() {
             </label>
             <label>
               <span>Message</span>
-              <textarea required rows="6" placeholder="How can we help?" />
+              <textarea
+                name="description"
+                required
+                minLength={5}
+                maxLength={5000}
+                rows="6"
+                placeholder="How can we help?"
+              />
             </label>
-            <Button size="lg" type="submit">
+            {error && (
+              <p className="contact-form__error" role="alert">
+                {error}
+              </p>
+            )}
+            <Button size="lg" type="submit" loading={pending} disabled={pending}>
               Send inquiry <ArrowUpRight size={17} />
             </Button>
           </>
