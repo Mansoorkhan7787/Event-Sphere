@@ -152,13 +152,86 @@ export function SchedulePage({ admin = false }) { return <SessionEditor admin={a
 
 export function SessionDetailPage() {
   const { sessionId } = useParams()
-  const query = useQuery({ queryKey: ['session', sessionId], queryFn: () => apiClient.get(`/sessions/${sessionId}`) })
+  const queryClient = useQueryClient()
+  const query = useQuery({
+    queryKey: ['session', sessionId],
+    queryFn: () => apiClient.get(`/sessions/${sessionId}`),
+  })
+  const registrationQuery = useQuery({
+    queryKey: ['session-registration', sessionId],
+    queryFn: () => apiClient.get('/registrations/sessions', { params: { sessionId, status: 'confirmed', limit: 1 } }),
+  })
   const session = unwrap(query)
-  const register = useMutation({ mutationFn: () => registrationService.registerSession(sessionId), onSuccess: () => toast.success('Session registration confirmed'), onError: (error) => toast.error(error.message) })
-  const bookmark = useMutation({ mutationFn: () => registrationService.toggleBookmark(sessionId), onSuccess: (response) => toast.success(response.message), onError: (error) => toast.error(error.message) })
-  if (query.isLoading) return <div className="route-loader"><span /><p>Loading session…</p></div>
-  if (query.isError || !session) return <EmptyState title="Unable to load session" description={query.error?.message || 'This session is unavailable.'} action={<Button onClick={() => query.refetch()}>Try again</Button>} />
-  return <div className="dashboard-page"><div className="session-detail"><main><StatusBadge status={session.status}>{session.sessionType}</StatusBadge><h1>{session.title}</h1><p>{session.description}</p><div className="session-detail__facts"><span><Clock3 /> {timeValue(session.startTime)}–{timeValue(session.endTime)}</span><span><MapPin /> {session.location}</span><span><Users /> {session.registrationCount}/{session.capacity}</span></div></main><aside><h3>Build your agenda</h3><Button onClick={() => register.mutate()}>Register for session</Button><Button variant="secondary" onClick={() => bookmark.mutate()}><Bookmark size={17} /> Toggle bookmark</Button></aside></div></div>
+  const register = useMutation({
+    mutationFn: () => registrationService.registerSession(sessionId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['session-registration', sessionId] })
+      queryClient.invalidateQueries({ queryKey: ['session', sessionId] })
+      toast.success('Session registration confirmed')
+    },
+    onError: (error) => toast.error(error.message),
+  })
+  const bookmark = useMutation({
+    mutationFn: () => registrationService.toggleBookmark(sessionId),
+    onSuccess: (response) => toast.success(response.message),
+    onError: (error) => toast.error(error.message),
+  })
+  if (query.isLoading)
+    return (
+      <div className="route-loader">
+        <span />
+        <p>Loading session…</p>
+      </div>
+    )
+  if (query.isError || !session)
+    return (
+      <EmptyState
+        title="Unable to load session"
+        description={query.error?.message || 'This session is unavailable.'}
+        action={<Button onClick={() => query.refetch()}>Try again</Button>}
+      />
+    )
+  return (
+    <div className="dashboard-page">
+      <div className="session-detail">
+        <main>
+          <StatusBadge status={session.status}>{session.sessionType}</StatusBadge>
+          <h1>{session.title}</h1>
+          <p>{session.description}</p>
+          <div className="session-detail__facts">
+            <span>
+              <Clock3 /> {timeValue(session.startTime)}–{timeValue(session.endTime)}
+            </span>
+            <span>
+              <MapPin /> {session.location}
+            </span>
+            <span>
+              <Users /> {session.registrationCount}/{session.capacity}
+            </span>
+          </div>
+        </main>
+        <aside>
+          <h3>Build your agenda</h3>
+          {registrationQuery.isError ? (
+            <Button variant="secondary" onClick={() => registrationQuery.refetch()}>
+              Retry registration status
+            </Button>
+          ) : (
+            <Button
+              onClick={() => register.mutate()}
+              loading={registrationQuery.isLoading || register.isPending}
+              disabled={Boolean(registrationQuery.data?.data?.length)}
+            >
+              {registrationQuery.data?.data?.length ? 'Registration confirmed' : 'Register for session'}
+            </Button>
+          )}
+          <Button variant="secondary" onClick={() => bookmark.mutate()}>
+            <Bookmark size={17} /> Toggle bookmark
+          </Button>
+        </aside>
+      </div>
+    </div>
+  )
 }
 
 export function BookmarksPage() {
