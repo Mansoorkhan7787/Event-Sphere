@@ -51,6 +51,8 @@ suite('event participation workflow', () => {
         await ExhibitorProfile.deleteMany({ userId: { $in: userIds } })
       }
       if (expoId) {
+        await Product.deleteMany({ boothId: { $in: await Booth.find({ expoId }).distinct('_id') } })
+        await Staff.deleteMany({ boothId: { $in: await Booth.find({ expoId }).distinct('_id') } })
         await BoothReservation.deleteMany({ expoId })
         await ExhibitorApplication.deleteMany({ expoId })
         await Booth.deleteMany({ expoId })

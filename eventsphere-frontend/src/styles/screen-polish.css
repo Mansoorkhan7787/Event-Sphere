@@ -525,3 +525,10 @@
   color: var(--text-muted);
   font-size: 13px;
 }
+@media (min-width: 901px) {
+  .dashboard-shell--collapsed .workspace-label > span,
+  .dashboard-shell--collapsed .workspace-label > strong,
+  .dashboard-shell--collapsed .dashboard-sidebar .brand__word {
+    display: none;
+  }
+}
