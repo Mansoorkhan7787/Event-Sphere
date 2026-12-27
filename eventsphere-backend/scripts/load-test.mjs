@@ -25,6 +25,14 @@ async function worker() {
 await Promise.all(Array.from({ length: concurrency }, worker))
 timings.sort((a, b) => a - b)
 const percentile = (p) => timings[Math.min(Math.ceil(timings.length * p) - 1, timings.length - 1)]
-const report = { baseUrl, requests: total, concurrency, failures, p50Ms: Math.round(percentile(0.5)), p95Ms: Math.round(percentile(0.95)), maxMs: Math.round(timings.at(-1)) }
+const report = {
+  baseUrl,
+  requests: total,
+  concurrency,
+  failures,
+  p50Ms: Math.round(percentile(0.5)),
+  p95Ms: Math.round(percentile(0.95)),
+  maxMs: Math.round(timings.at(-1)),
+}
 console.log(JSON.stringify(report, null, 2))
 if (failures || report.p95Ms > limitMs) process.exitCode = 1

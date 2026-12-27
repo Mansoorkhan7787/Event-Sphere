@@ -17,19 +17,41 @@ app.set('io', io)
 
 io.use((socket, next) => {
   try {
-    const cookieToken = socket.handshake.headers.cookie?.split(';').map((value) => value.trim()).find((value) => value.startsWith('accessToken='))?.slice('accessToken='.length)
+    const cookieToken = socket.handshake.headers.cookie
+      ?.split(';')
+      .map((value) => value.trim())
+      .find((value) => value.startsWith('accessToken='))
+      ?.slice('accessToken='.length)
     const token = socket.handshake.auth?.token || cookieToken
     if (!token) return next(new Error('Authentication required'))
-    socket.auth = jwt.verify(token, env.jwtSecret, { issuer: 'eventsphere-api', audience: 'eventsphere-web' })
+    socket.auth = jwt.verify(token, env.jwtSecret, {
+      issuer: 'eventsphere-api',
+      audience: 'eventsphere-web',
+    })
     next()
-  } catch { next(new Error('Invalid session')) }
+  } catch {
+    next(new Error('Invalid session'))
+  }
 })
 io.on('connection', (socket) => {
   socket.join(`user:${socket.auth.sub}`)
   socket.on('conversation:join', async (id) => {
-    try { if (mongoose.isValidObjectId(id) && await Conversation.exists({ _id: id, participants: socket.auth.sub })) socket.join(`conversation:${id}`) } catch (error) { logger.warn({ err: error }, 'Conversation join failed') }
+    try {
+      if (
+        mongoose.isValidObjectId(id) &&
+        (await Conversation.exists({ _id: id, participants: socket.auth.sub }))
+      )
+        socket.join(`conversation:${id}`)
+    } catch (error) {
+      logger.warn({ err: error }, 'Conversation join failed')
+    }
   })
-  socket.on('message:typing', ({ conversationId, typing } = {}) => { if (socket.rooms.has(`conversation:${conversationId}`)) socket.to(`conversation:${conversationId}`).emit('message:typing', { userId: socket.auth.sub, typing: Boolean(typing) }) })
+  socket.on('message:typing', ({ conversationId, typing } = {}) => {
+    if (socket.rooms.has(`conversation:${conversationId}`))
+      socket
+        .to(`conversation:${conversationId}`)
+        .emit('message:typing', { userId: socket.auth.sub, typing: Boolean(typing) })
+  })
 })
 
 let stopJobs = () => {}
@@ -56,7 +78,9 @@ async function initializeDatabase() {
     }
   } catch (error) {
     logger.error({ err: error }, 'Database initialization failed')
-  } finally { connecting = false }
+  } finally {
+    connecting = false
+  }
 }
 
 await initializeDatabase()
@@ -64,7 +88,9 @@ reconnectTimer = setInterval(() => {
   if (mongoose.connection.readyState === 0 || !databaseServicesStarted) initializeDatabase()
 }, 15000)
 reconnectTimer.unref()
-server.listen(env.port, () => logger.info({ port: env.port, frontend: env.frontendUrl }, 'EventSphere API listening'))
+server.listen(env.port, () =>
+  logger.info({ port: env.port, frontend: env.frontendUrl }, 'EventSphere API listening'),
+)
 
 async function shutdown(signal) {
   logger.info({ signal }, 'Graceful shutdown started')
@@ -72,7 +98,10 @@ async function shutdown(signal) {
   clearInterval(reconnectTimer)
   stopJobs()
   io.close()
-  server.close(async () => { await disconnectDatabase(); process.exit(0) })
+  server.close(async () => {
+    await disconnectDatabase()
+    process.exit(0)
+  })
   setTimeout(() => process.exit(1), 10000).unref()
 }
 process.on('SIGINT', () => shutdown('SIGINT'))

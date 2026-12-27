@@ -65,13 +65,16 @@ function MotionEnhancer() {
     root.classList.add('motion-ready')
 
     if (!reduced && 'IntersectionObserver' in window) {
-      observerRef.current = new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return
-          entry.target.classList.add('is-motion-visible')
-          observerRef.current?.unobserve(entry.target)
-        })
-      }, { threshold: 0.12, rootMargin: '0px 0px -7% 0px' })
+      observerRef.current = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return
+            entry.target.classList.add('is-motion-visible')
+            observerRef.current?.unobserve(entry.target)
+          })
+        },
+        { threshold: 0.12, rootMargin: '0px 0px -7% 0px' },
+      )
     }
 
     const bindReveal = (element, order = 0) => {
@@ -142,29 +145,48 @@ function MotionEnhancer() {
 }
 
 export function MotionProvider({ children }) {
-  return <MotionConfig reducedMotion="user" transition={{ duration: motionTokens.duration.component, ease: motionTokens.easing.standard }}>
-    <MotionEnhancer />
-    <ScrollProgress />
-    {children}
-  </MotionConfig>
+  return (
+    <MotionConfig
+      reducedMotion="user"
+      transition={{ duration: motionTokens.duration.component, ease: motionTokens.easing.standard }}
+    >
+      <MotionEnhancer />
+      <ScrollProgress />
+      {children}
+    </MotionConfig>
+  )
 }
 
 export function AnimatedOutlet({ className = '' }) {
   const location = useLocation()
-  return <AnimatePresence mode="wait" initial={false}>
-    <motion.div className={`route-stage ${className}`} key={location.pathname} {...pageTransition}>
-      <Outlet />
-    </motion.div>
-  </AnimatePresence>
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.div
+        className={`route-stage ${className}`}
+        key={location.pathname}
+        {...pageTransition}
+      >
+        <Outlet />
+      </motion.div>
+    </AnimatePresence>
+  )
 }
 
 export function Reveal({ children, className = '', as = 'div', delay = 0 }) {
   const Component = motion[as]
-  return <Component
-    className={className}
-    initial={{ opacity: 0, y: motionTokens.distance.component }}
-    whileInView={{ opacity: 1, y: 0 }}
-    viewport={{ once: true, amount: 0.2 }}
-    transition={{ duration: motionTokens.duration.section, delay, ease: motionTokens.easing.standard }}
-  >{children}</Component>
+  return (
+    <Component
+      className={className}
+      initial={{ opacity: 0, y: motionTokens.distance.component }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.2 }}
+      transition={{
+        duration: motionTokens.duration.section,
+        delay,
+        ease: motionTokens.easing.standard,
+      }}
+    >
+      {children}
+    </Component>
+  )
 }

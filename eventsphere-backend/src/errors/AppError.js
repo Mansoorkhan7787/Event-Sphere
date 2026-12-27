@@ -10,9 +10,13 @@ export class AppError extends Error {
   }
 }
 
-export const badRequest = (message, code = 'BAD_REQUEST', errors = []) => new AppError(message, { statusCode: 400, code, errors })
-export const unauthorized = (message = 'Authentication required') => new AppError(message, { statusCode: 401, code: 'AUTHENTICATION_REQUIRED' })
-export const forbidden = (message = 'Access denied') => new AppError(message, { statusCode: 403, code: 'ACCESS_DENIED' })
-export const notFound = (resource = 'Resource') => new AppError(`${resource} not found`, { statusCode: 404, code: 'NOT_FOUND' })
-export const conflict = (message, code = 'CONFLICT') => new AppError(message, { statusCode: 409, code })
-
+export const badRequest = (message, code = 'BAD_REQUEST', errors = []) =>
+  new AppError(message, { statusCode: 400, code, errors })
+export const unauthorized = (message = 'Authentication required') =>
+  new AppError(message, { statusCode: 401, code: 'AUTHENTICATION_REQUIRED' })
+export const forbidden = (message = 'Access denied') =>
+  new AppError(message, { statusCode: 403, code: 'ACCESS_DENIED' })
+export const notFound = (resource = 'Resource') =>
+  new AppError(`${resource} not found`, { statusCode: 404, code: 'NOT_FOUND' })
+export const conflict = (message, code = 'CONFLICT') =>
+  new AppError(message, { statusCode: 409, code })

@@ -40,8 +40,8 @@ export async function expireReservations(io) {
 }
 
 export async function createBookmarkReminders(io) {
-  const from = new Date(Date.now() + 25 * 60000),
-    to = new Date(Date.now() + 35 * 60000)
+  const from = new Date(),
+    to = new Date(Date.now() + 30 * 60000)
   const sessions = await Session.find({
     startTime: { $gte: from, $lte: to },
     status: 'scheduled',
@@ -51,21 +51,32 @@ export async function createBookmarkReminders(io) {
     reminderEnabled: true,
     reminderSentAt: null,
   })
+  let sent = 0
   for (const bookmark of bookmarks) {
     const session = sessions.find((item) => String(item._id) === String(bookmark.sessionId))
-    await Notification.create({
+    const claimed = await Bookmark.findOneAndUpdate(
+      { _id: bookmark._id, reminderEnabled: true, reminderSentAt: null },
+      { $set: { reminderSentAt: new Date() } },
+      { new: true },
+    )
+    if (!claimed || !session) continue
+    try {
+      await Notification.create({
       userId: bookmark.userId,
       title: 'Session starting soon',
-      message: `${session.title} starts in about 30 minutes.`,
+      message: `${session.title} starts within 30 minutes.`,
       type: 'sessionReminder',
       relatedEntityId: session._id,
       relatedEntityType: 'Session',
-    })
-    bookmark.reminderSentAt = new Date()
-    await bookmark.save()
+      })
+    } catch (error) {
+      await Bookmark.updateOne({ _id: bookmark._id, reminderSentAt: claimed.reminderSentAt }, { $set: { reminderSentAt: null } })
+      throw error
+    }
+    sent += 1
     io?.to(`user:${bookmark.userId}`).emit('notification:new', { type: 'sessionReminder' })
   }
-  return bookmarks.length
+  return sent
 }
 
 export function startMaintenanceJobs(logger, io) {

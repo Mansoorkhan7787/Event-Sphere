@@ -12,7 +12,10 @@ it('stores and emits notifications only for active administrators', async () => 
   const insert = vi.spyOn(Notification, 'insertMany').mockResolvedValue([])
   const emit = vi.fn()
   const to = vi.fn(() => ({ emit }))
-  await notifyAdministrators({ to }, { title: 'New application', message: 'Please review.', type: 'applicationSubmitted' })
+  await notifyAdministrators(
+    { to },
+    { title: 'New application', message: 'Please review.', type: 'applicationSubmitted' },
+  )
   expect(find).toHaveBeenCalledWith({ role: 'admin', isActive: true })
   expect(insert.mock.calls[0][0].map((item) => item.userId)).toEqual(['admin-1', 'admin-2'])
   expect(to.mock.calls.map(([room]) => room)).toEqual(['user:admin-1', 'user:admin-2'])

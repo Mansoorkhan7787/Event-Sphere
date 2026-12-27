@@ -14,13 +14,22 @@ apiClient.interceptors.response.use(
   (response) => response.data,
   async (error) => {
     const request = error.config
-    if (error.response?.status === 401 && !request?._retried && !request?.url?.includes('/auth/refresh') && !request?.url?.includes('/auth/login')) {
+    if (
+      error.response?.status === 401 &&
+      !request?._retried &&
+      !request?.url?.includes('/auth/refresh') &&
+      !request?.url?.includes('/auth/login')
+    ) {
       request._retried = true
       try {
-        refreshRequest ||= apiClient.post('/auth/refresh').finally(() => { refreshRequest = undefined })
+        refreshRequest ||= apiClient.post('/auth/refresh').finally(() => {
+          refreshRequest = undefined
+        })
         await refreshRequest
         return apiClient(request)
-      } catch { /* normalize the original authentication failure */ }
+      } catch {
+        /* normalize the original authentication failure */
+      }
     }
     const normalized = {
       status: error.response?.status || 0,

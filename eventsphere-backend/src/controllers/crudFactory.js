@@ -8,6 +8,8 @@ import { Session } from '../models/Session.js'
 import { Bookmark } from '../models/Bookmark.js'
 import { EventRegistration, SessionRegistration } from '../models/Registrations.js'
 import { Product } from '../models/Product.js'
+import { Expo } from '../models/Expo.js'
+import { ExhibitorProfile } from '../models/ExhibitorProfile.js'
 import { resourceSearch } from '../utils/resourceSearch.js'
 
 const publicProfile = (item, req, Model) => {
@@ -33,6 +35,11 @@ const safeFilter = (query, allowed = []) =>
       .filter((key) => typeof query[key] === 'string' && query[key] !== '')
       .map((key) => [key, query[key]]),
   )
+
+async function validateParentExpo(Model, input) {
+  if (!['Session', 'Booth'].includes(Model.modelName) || input.expoId === undefined) return
+  if (!(await Expo.exists({ _id: input.expoId }))) throw notFound('Expo')
+}
 
 async function validateTiming(Model, input, id) {
   if (!['Expo', 'Session'].includes(Model.modelName)) return
@@ -96,6 +103,24 @@ export const crudController = (
       Model.countDocuments(filter),
     ])
     let records = data.map((item) => publicProfile(item, req, Model))
+    if (Model.modelName === 'ExhibitorApplication' && req.auth?.role === 'admin' && data.length) {
+      const expos = await Expo.find({ _id: { $in: data.map((item) => item.expoId) } }).select('title')
+      const names = new Map(expos.map((expo) => [String(expo._id), expo.title]))
+      records = records.map((item) => ({
+        ...item.toJSON(),
+        expoTitle: names.get(String(item.expoId)) || 'Expo unavailable',
+      }))
+    }
+    if (Model.modelName === 'BoothReservation' && req.auth?.role === 'admin' && data.length) {
+      const profiles = await ExhibitorProfile.find({
+        _id: { $in: data.map((item) => item.exhibitorId) },
+      }).select('companyName')
+      const names = new Map(profiles.map((profile) => [String(profile._id), profile.companyName]))
+      records = records.map((item) => ({
+        ...item.toJSON(),
+        exhibitorName: names.get(String(item.exhibitorId)) || 'Exhibitor unavailable',
+      }))
+    }
     if (Model.modelName === 'ExhibitorProfile' && data.length) {
       const products = await Product.find({
         exhibitorId: { $in: data.map((item) => item._id) },
@@ -120,6 +145,7 @@ export const crudController = (
   }),
   create: asyncHandler(async (req, res) => {
     if (Model.modelName === 'Expo') req.body.organizerId = req.auth.userId
+    await validateParentExpo(Model, req.body)
     await validateTiming(Model, req.body)
     const data = await Model.create(req.body)
     req.app.get('io')?.emit('resource:changed', {
@@ -131,6 +157,7 @@ export const crudController = (
     sendSuccess(res, { statusCode: 201, message: `${name} created`, data })
   }),
   update: asyncHandler(async (req, res) => {
+    await validateParentExpo(Model, req.body)
     await validateTiming(Model, req.body, req.params.id)
     const data = await Model.findByIdAndUpdate(req.params.id, req.body, {
       new: true,

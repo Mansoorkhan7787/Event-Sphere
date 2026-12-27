@@ -8,12 +8,19 @@ const searchFields = {
 }
 
 const idFields = {
-  ExhibitorApplication: ['expoId'], Booth: ['expoId'], Product: ['boothId'], Staff: ['boothId'], EventRegistration: ['expoId'],
+  ExhibitorApplication: ['expoId'],
+  Booth: ['expoId'],
+  Product: ['boothId'],
+  Staff: ['boothId'],
+  EventRegistration: ['expoId'],
 }
 
 export function escapedSearch(value) {
   if (typeof value !== 'string') return ''
-  return Array.from(value.trim().slice(0, 100), (char) => '.*+?^${}()|[]'.includes(char) || char.charCodeAt(0) === 92 ? `\\${char}` : char).join('')
+  // Treat characters such as "." and "*" as text, not as search patterns.
+  return Array.from(value.trim().slice(0, 100), (char) =>
+    '.*+?^${}()|[]'.includes(char) || char.charCodeAt(0) === 92 ? `\\${char}` : char,
+  ).join('')
 }
 
 export function resourceSearch(modelName, value) {
@@ -23,6 +30,14 @@ export function resourceSearch(modelName, value) {
   if (!fields) return null
   return [
     ...fields.map((field) => ({ [field]: { $regex: term, $options: 'i' } })),
-    ...(idFields[modelName] || []).map((field) => ({ $expr: { $regexMatch: { input: { $ifNull: [{ $toString: `$${field}` }, ''] }, regex: term, options: 'i' } } })),
+    ...(idFields[modelName] || []).map((field) => ({
+      $expr: {
+        $regexMatch: {
+          input: { $ifNull: [{ $toString: `$${field}` }, ''] },
+          regex: term,
+          options: 'i',
+        },
+      },
+    })),
   ]
 }

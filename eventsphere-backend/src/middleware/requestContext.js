@@ -9,10 +9,15 @@ export const requestLogger = pinoHttp({
     response.setHeader('x-request-id', requestId)
     return requestId
   },
-  customLogLevel: (_request, response, error) => error || response.statusCode >= 500 ? 'error' : response.statusCode >= 400 ? 'warn' : 'info',
+  customLogLevel: (_request, response, error) =>
+    error || response.statusCode >= 500 ? 'error' : response.statusCode >= 400 ? 'warn' : 'info',
   serializers: {
-    req: (request) => ({ id: request.id, method: request.method, url: request.url, remoteAddress: request.remoteAddress }),
+    req: (request) => ({
+      id: request.id,
+      method: request.method,
+      url: request.url,
+      remoteAddress: request.remoteAddress,
+    }),
     res: (response) => ({ statusCode: response.statusCode }),
   },
 })
-

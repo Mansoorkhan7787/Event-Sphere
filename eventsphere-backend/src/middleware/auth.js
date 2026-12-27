@@ -15,7 +15,10 @@ export const authenticate = asyncHandler(async (request, _response, next) => {
   if (!token) throw unauthorized()
   let payload
   try {
-    payload = jwt.verify(token, env.jwtSecret, { issuer: 'eventsphere-api', audience: 'eventsphere-web' })
+    payload = jwt.verify(token, env.jwtSecret, {
+      issuer: 'eventsphere-api',
+      audience: 'eventsphere-web',
+    })
   } catch {
     throw unauthorized('Your session is invalid or has expired')
   }
@@ -30,14 +33,24 @@ export const optionalAuthenticate = asyncHandler(async (request, _response, next
   const token = accessTokenFrom(request)
   if (!token) return next()
   try {
-    const payload = jwt.verify(token, env.jwtSecret, { issuer: 'eventsphere-api', audience: 'eventsphere-web' })
+    const payload = jwt.verify(token, env.jwtSecret, {
+      issuer: 'eventsphere-api',
+      audience: 'eventsphere-web',
+    })
     const user = await User.findById(payload.sub)
-    if (user?.isActive) { request.auth = { userId: String(user._id), role: user.role, sessionId: payload.sid }; request.user = user }
+    if (user?.isActive) {
+      request.auth = { userId: String(user._id), role: user.role, sessionId: payload.sid }
+      request.user = user
+    }
   } catch {
     // Public routes remain public when an optional token is stale.
   }
   next()
 })
 
-export const authorize = (...roles) => (request, _response, next) => roles.includes(request.auth?.role) ? next() : next(forbidden('Your account does not have permission for this operation'))
-
+export const authorize =
+  (...roles) =>
+  (request, _response, next) =>
+    roles.includes(request.auth?.role)
+      ? next()
+      : next(forbidden('Your account does not have permission for this operation'))

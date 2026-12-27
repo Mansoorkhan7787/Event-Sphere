@@ -11,7 +11,9 @@ export async function notifyResourceChange(modelName, record, io) {
   if (modelName === 'Session') {
     const [bookmarks, registrations] = await Promise.all([
       Bookmark.find({ sessionId: record._id }).distinct('userId'),
-      SessionRegistration.find({ sessionId: record._id, status: { $ne: 'cancelled' } }).distinct('attendeeId'),
+      SessionRegistration.find({ sessionId: record._id, status: { $ne: 'cancelled' } }).distinct(
+        'attendeeId',
+      ),
     ])
     recipients = [...bookmarks, ...registrations]
     title = 'Session updated'
@@ -21,12 +23,27 @@ export async function notifyResourceChange(modelName, record, io) {
       EventRegistration.find({ expoId: record._id, status: 'confirmed' }).distinct('attendeeId'),
       ExhibitorApplication.find({ expoId: record._id, status: 'approved' }).distinct('exhibitorId'),
     ])
-    recipients = [...attendees, ...await ExhibitorProfile.find({ _id: { $in: profiles } }).distinct('userId')]
+    recipients = [
+      ...attendees,
+      ...(await ExhibitorProfile.find({ _id: { $in: profiles } }).distinct('userId')),
+    ]
     title = 'Expo updated'
     message = `${record.title} has been updated. Please review the event details.`
   } else return
   const unique = [...new Set(recipients.map(String))]
   if (!unique.length) return
-  await Notification.insertMany(unique.map((userId) => ({ userId, title, message, type: modelName === 'Session' ? 'scheduleUpdate' : 'eventUpdate', relatedEntityId: record._id, relatedEntityType: modelName })))
-  for (const userId of unique) io?.to(`user:${userId}`).emit('notification:new', { type: modelName === 'Session' ? 'scheduleUpdate' : 'eventUpdate' })
+  await Notification.insertMany(
+    unique.map((userId) => ({
+      userId,
+      title,
+      message,
+      type: modelName === 'Session' ? 'scheduleUpdate' : 'eventUpdate',
+      relatedEntityId: record._id,
+      relatedEntityType: modelName,
+    })),
+  )
+  for (const userId of unique)
+    io?.to(`user:${userId}`).emit('notification:new', {
+      type: modelName === 'Session' ? 'scheduleUpdate' : 'eventUpdate',
+    })
 }

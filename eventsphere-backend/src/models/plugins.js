@@ -11,4 +11,3 @@ export function publicJson(schema) {
   schema.set('toJSON', { virtuals: true, transform })
   schema.set('toObject', { virtuals: true, transform })
 }
-

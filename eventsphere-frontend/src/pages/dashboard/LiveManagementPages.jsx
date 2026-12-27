@@ -1,6 +1,7 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bookmark, CalendarDays, Check, Clock3, MapPin, Users, XCircle } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useState } from 'react'
 import { LiveFloorPlan, SessionEditor } from './LivePlanning'
 import { env } from '../../config/env'
 import { toast } from 'sonner'
@@ -8,66 +9,519 @@ import { apiClient } from '../../api/axiosClient'
 import { Button, EmptyState, PageHeader, StatusBadge } from '../../components/ui'
 import { applicationService, eventService, registrationService } from '../../services'
 
-const timeValue = (value) => value ? new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''
+const timeValue = (value) =>
+  value ? new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''
 const unwrap = (query) => query.data?.data
 
 export { ExpoFormPage } from './ExpoFormPage'
 
 export function ExpoManagementDetailPage() {
   const { eventId } = useParams()
-  const query = useQuery({ queryKey: ['event', eventId], queryFn: () => eventService.getById(eventId) })
+  const query = useQuery({
+    queryKey: ['event', eventId],
+    queryFn: () => eventService.getById(eventId),
+  })
   const event = unwrap(query)
-  if (query.isLoading) return <div className="route-loader"><span /><p>Loading expo…</p></div>
-  if (!event) return <EmptyState title="Expo not found" description="The requested expo is unavailable." />
-  return <div className="dashboard-page"><PageHeader eyebrow="Expo overview" title={event.title} description={`${event.date} · ${event.venue}, ${event.city}`} actions={<Link className="button button--primary" to={`/admin/events/${event.id}/edit`}>Edit expo</Link>} /><section className="metrics-grid"><article><CalendarDays /><span>Date</span><strong>{event.date}</strong></article><article><Users /><span>Registrations</span><strong>{event.registrationCount || 0}/{event.maxAttendees}</strong></article><article><StatusBadge status={event.status} /><span>Status</span><strong>{event.status}</strong></article><article><MapPin /><span>Venue</span><strong>{event.city}</strong></article></section><section className="management-link-grid"><Link to={`/admin/events/${event.id}/booths`}><MapPin /><span><strong>Booths</strong><small>Manage booth inventory</small></span></Link><Link to={`/admin/events/${event.id}/floor-plan`}><MapPin /><span><strong>Floor plan</strong><small>View the live hall layout</small></span></Link><Link to={`/admin/events/${event.id}/schedule`}><Clock3 /><span><strong>Schedule</strong><small>Manage sessions</small></span></Link><Link to="/admin/applications"><Check /><span><strong>Applications</strong><small>Review participation requests</small></span></Link></section></div>
+  if (query.isLoading)
+    return (
+      <div className="route-loader">
+        <span />
+        <p>Loading expo…</p>
+      </div>
+    )
+  if (!event)
+    return <EmptyState title="Expo not found" description="The requested expo is unavailable." />
+  return (
+    <div className="dashboard-page">
+      <PageHeader
+        eyebrow="Expo overview"
+        title={event.title}
+        description={`${event.date} · ${event.venue}, ${event.city}`}
+        actions={
+          <Link className="button button--primary" to={`/admin/events/${event.id}/edit`}>
+            Edit expo
+          </Link>
+        }
+      />
+      <section className="metrics-grid">
+        <article>
+          <CalendarDays />
+          <span>Date</span>
+          <strong>{event.date}</strong>
+        </article>
+        <article>
+          <Users />
+          <span>Registrations</span>
+          <strong>
+            {event.registrationCount || 0}/{event.maxAttendees}
+          </strong>
+        </article>
+        <article>
+          <StatusBadge status={event.status} />
+          <span>Status</span>
+          <strong>{event.status}</strong>
+        </article>
+        <article>
+          <MapPin />
+          <span>Venue</span>
+          <strong>{event.city}</strong>
+        </article>
+      </section>
+      <section className="management-link-grid">
+        <Link to={`/admin/events/${event.id}/booths`}>
+          <MapPin />
+          <span>
+            <strong>Booths</strong>
+            <small>Manage booth inventory</small>
+          </span>
+        </Link>
+        <Link to={`/admin/events/${event.id}/floor-plan`}>
+          <MapPin />
+          <span>
+            <strong>Floor plan</strong>
+            <small>View the live hall layout</small>
+          </span>
+        </Link>
+        <Link to={`/admin/events/${event.id}/schedule`}>
+          <Clock3 />
+          <span>
+            <strong>Schedule</strong>
+            <small>Manage sessions</small>
+          </span>
+        </Link>
+        <Link to="/admin/applications">
+          <Check />
+          <span>
+            <strong>Applications</strong>
+            <small>Review participation requests</small>
+          </span>
+        </Link>
+      </section>
+    </div>
+  )
 }
 
 export function ApplicationDetailPage({ exhibitorView = false }) {
   const { applicationId } = useParams()
+  const [reason, setReason] = useState('')
   const client = useQueryClient()
-  const query = useQuery({ queryKey: ['application', applicationId], queryFn: () => applicationService.getById(applicationId) })
+  const query = useQuery({
+    queryKey: ['application', applicationId],
+    queryFn: () => applicationService.getById(applicationId),
+  })
   const application = unwrap(query)
-  const review = useMutation({ mutationFn: (status) => applicationService.review(applicationId, status), onSuccess: () => { client.invalidateQueries({ queryKey: ['application', applicationId] }); toast.success('Application decision saved') }, onError: (error) => toast.error(error.message) })
-  if (query.isLoading) return <div className="route-loader"><span /><p>Loading application…</p></div>
-  if (!application) return <EmptyState title="Application not found" description="This record is unavailable." />
+  const review = useMutation({
+    mutationFn: (status) => applicationService.review(applicationId, status, status === 'rejected' ? reason : ''),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ['application', applicationId] })
+      client.invalidateQueries({ queryKey: ['resources', 'applications'] })
+      toast.success('Application decision saved')
+    },
+    onError: (error) => toast.error(error.message),
+  })
+  if (query.isLoading)
+    return (
+      <div className="route-loader">
+        <span />
+        <p>Loading application…</p>
+      </div>
+    )
+  if (!application)
+    return <EmptyState title="Application not found" description="This record is unavailable." />
   const details = application.companyDetails || {}
-  return <div className="dashboard-page"><PageHeader eyebrow="Application detail" title={details.companyName || 'Exhibitor application'} description={`Reference ${application.id}`} actions={!exhibitorView && <><Button variant="secondary" onClick={() => review.mutate('rejected')}><XCircle size={16} /> Reject</Button><Button onClick={() => review.mutate('approved')}><Check size={16} /> Approve</Button></>} /><section className="panel detail-sections"><div className="detail-section__heading"><h2>Company information</h2><StatusBadge status={application.status} /></div><dl className="detail-list"><div><dt>Company</dt><dd>{details.companyName || 'Not supplied'}</dd></div><div><dt>Industry</dt><dd>{details.industry || 'Not supplied'}</dd></div><div><dt>Website</dt><dd>{details.website || 'Not supplied'}</dd></div><div><dt>Contact</dt><dd>{details.contactEmail || 'Not supplied'}</dd></div></dl><h2>Products and participation</h2><p>{application.productsDescription}</p><h2>Supporting documents</h2>{application.documents?.length ? <ul>{application.documents.map((id, index) => <li key={id}><a href={`${env.apiBaseUrl}/uploads/${id}`} target="_blank" rel="noreferrer">Open document {index + 1}</a></li>)}</ul> : <p>No documents supplied.</p>}</section></div>
+  return (
+    <div className="dashboard-page">
+      <PageHeader
+        eyebrow="Application detail"
+        title={details.companyName || 'Exhibitor application'}
+        description={`Reference ${application.id}`}
+        actions={
+          exhibitorView && application.status === 'approved' && application.expoId ? (
+            <Link className="button button--primary" to={`/exhibitor/events/${application.expoId}/booths`}>
+              Choose a booth
+            </Link>
+          ) : !exhibitorView && application.status === 'pending' && (
+            <>
+              <Button variant="secondary" disabled={review.isPending} onClick={() => review.mutate('rejected')}>
+                <XCircle size={16} /> Reject
+              </Button>
+              <Button disabled={review.isPending} onClick={() => review.mutate('approved')}>
+                <Check size={16} /> Approve
+              </Button>
+            </>
+          )
+        }
+      />
+      <section className="panel detail-sections">
+        <div className="detail-section__heading">
+          <h2>Company information</h2>
+          <StatusBadge status={application.status} />
+        </div>
+        {!exhibitorView && application.expoId && (
+          <p><Link to={`/admin/events/${application.expoId}`}>View the expo and its floor plan</Link></p>
+        )}
+        {!exhibitorView && application.status === 'pending' && (
+          <label className="field">
+            <span>Reason for rejection (optional)</span>
+            <textarea value={reason} onChange={(event) => setReason(event.target.value)} maxLength={2000} />
+          </label>
+        )}
+        {application.status === 'rejected' && application.rejectionReason && (
+          <p>Reason: {application.rejectionReason}</p>
+        )}
+        <dl className="detail-list">
+          <div>
+            <dt>Company</dt>
+            <dd>{details.companyName || 'Not supplied'}</dd>
+          </div>
+          <div>
+            <dt>Industry</dt>
+            <dd>{details.industry || 'Not supplied'}</dd>
+          </div>
+          <div>
+            <dt>Website</dt>
+            <dd>{details.website || 'Not supplied'}</dd>
+          </div>
+          <div>
+            <dt>Contact</dt>
+            <dd>{details.contactEmail || 'Not supplied'}</dd>
+          </div>
+        </dl>
+        <h2>Products and participation</h2>
+        <p>{application.productsDescription}</p>
+        <h2>Supporting documents</h2>
+        {application.documents?.length ? (
+          <ul>
+            {application.documents.map((id, index) => (
+              <li key={id}>
+                <a href={`${env.apiBaseUrl}/uploads/${id}`} target="_blank" rel="noreferrer">
+                  Open document {index + 1}
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>No documents supplied.</p>
+        )}
+      </section>
+    </div>
+  )
 }
 
 export function ExhibitorApplicationForm() {
   const { eventId } = useParams()
   const navigate = useNavigate()
-  const submit = useMutation({ mutationFn: async (form) => { const formData = new FormData(form); const values = Object.fromEntries(formData); const currentProfile = await apiClient.get('/profile/me'); if (!currentProfile.data) await apiClient.put('/profile/me', { companyName: values.companyName, industry: values.industry, contactEmail: values.contactEmail, website: values.website }); const files = formData.getAll('documents').filter((file) => file.size); const documents = []; for (const file of files) { const data = new FormData(); data.append('category', 'applicationDocument'); data.append('file', file); const uploaded = await apiClient.post('/uploads', data); documents.push(uploaded.data.id) } return applicationService.create({ expoId: eventId, companyDetails: { companyName: values.companyName, industry: values.industry, website: values.website, contactEmail: values.contactEmail }, productsDescription: values.productsDescription, documents }) }, onSuccess: () => { toast.success('Application submitted'); navigate('/exhibitor/applications') }, onError: (error) => toast.error(error.message) })
-  return <div className="dashboard-page"><PageHeader eyebrow="Exhibitor application" title="Apply for this expo" description="Your application is submitted directly to the organizer." /><form className="management-form management-form--single" onSubmit={(e) => { e.preventDefault(); submit.mutate(e.currentTarget) }}><section className="form-section"><div><span>01</span><h2>Company and participation</h2></div><div><div className="field-row"><label><span>Company name</span><input name="companyName" required /></label><label><span>Industry</span><input name="industry" required /></label></div><div className="field-row"><label><span>Website</span><input name="website" type="url" /></label><label><span>Contact email</span><input name="contactEmail" type="email" required /></label></div><label><span>Products and participation</span><textarea name="productsDescription" rows="6" required /></label><label><span>Supporting documents (PDF, up to 10 files)</span><input name="documents" type="file" accept="application/pdf" multiple /></label></div></section><footer className="form-actions"><Button type="submit" loading={submit.isPending}>Submit application</Button></footer></form></div>
+  const submit = useMutation({
+    mutationFn: async (form) => {
+      const formData = new FormData(form)
+      const values = Object.fromEntries(formData)
+      const currentProfile = await apiClient.get('/profile/me')
+      if (!currentProfile.data)
+        await apiClient.put('/profile/me', {
+          companyName: values.companyName,
+          industry: values.industry,
+          contactEmail: values.contactEmail,
+          website: values.website,
+        })
+      const files = formData.getAll('documents').filter((file) => file.size)
+      if (files.length > 10) throw new Error('Please select no more than 10 PDF documents.')
+      if (files.some((file) => file.type !== 'application/pdf' || !file.name.toLowerCase().endsWith('.pdf'))) throw new Error('Supporting documents must be PDF files.')
+      const documents = []
+      for (const file of files) {
+        const data = new FormData()
+        data.append('category', 'applicationDocument')
+        data.append('file', file)
+        const uploaded = await apiClient.post('/uploads', data)
+        documents.push(uploaded.data.id)
+      }
+      return applicationService.create({
+        expoId: eventId,
+        companyDetails: {
+          companyName: values.companyName,
+          industry: values.industry,
+          website: values.website,
+          contactEmail: values.contactEmail,
+        },
+        productsDescription: values.productsDescription,
+        documents,
+      })
+    },
+    onSuccess: () => {
+      toast.success('Application submitted')
+      navigate('/exhibitor/applications')
+    },
+    onError: (error) => toast.error(error.message),
+  })
+  return (
+    <div className="dashboard-page">
+      <PageHeader
+        eyebrow="Exhibitor application"
+        title="Apply for this expo"
+        description="Your application is submitted directly to the organizer."
+      />
+      <form
+        className="management-form management-form--single"
+        onSubmit={(e) => {
+          e.preventDefault()
+          submit.mutate(e.currentTarget)
+        }}
+      >
+        <section className="form-section">
+          <div>
+            <span>01</span>
+            <h2>Company and participation</h2>
+          </div>
+          <div>
+            <div className="field-row">
+              <label>
+                <span>Company name</span>
+                <input name="companyName" required />
+              </label>
+              <label>
+                <span>Industry</span>
+                <input name="industry" required />
+              </label>
+            </div>
+            <div className="field-row">
+              <label>
+                <span>Website</span>
+                <input name="website" type="url" />
+              </label>
+              <label>
+                <span>Contact email</span>
+                <input name="contactEmail" type="email" required />
+              </label>
+            </div>
+            <label>
+              <span>Products and participation</span>
+              <textarea name="productsDescription" rows="6" required />
+            </label>
+            <label>
+              <span>Supporting documents (PDF, up to 10 files)</span>
+              <input name="documents" type="file" accept="application/pdf" multiple />
+            </label>
+          </div>
+        </section>
+        <footer className="form-actions">
+          <Button type="submit" loading={submit.isPending}>
+            Submit application
+          </Button>
+        </footer>
+      </form>
+    </div>
+  )
 }
 
 export function EventRegistrationPage() {
   const { eventId } = useParams()
   const navigate = useNavigate()
-  const eventQuery = useQuery({ queryKey: ['event', eventId], queryFn: () => eventService.getById(eventId) })
-  const register = useMutation({ mutationFn: () => registrationService.registerEvent({ expoId: eventId }), onSuccess: () => { toast.success('Registration confirmed'); navigate('/attendee/registrations') }, onError: (error) => toast.error(error.message) })
+  const eventQuery = useQuery({
+    queryKey: ['event', eventId],
+    queryFn: () => eventService.getById(eventId),
+  })
+  const register = useMutation({
+    mutationFn: () => registrationService.registerEvent({ expoId: eventId }),
+    onSuccess: () => {
+      toast.success('Registration confirmed')
+      navigate('/attendee/registrations')
+    },
+    onError: (error) => toast.error(error.message),
+  })
   const event = unwrap(eventQuery)
-  return <div className="dashboard-page"><PageHeader eyebrow="Event registration" title={event ? `Register for ${event.title}` : 'Event registration'} description="Your authenticated profile will be used for this registration." /><section className="review-card"><h2>Confirm registration</h2><p>{event?.date} · {event?.venue}, {event?.city}</p><label className="checkbox-label"><input type="checkbox" required id="consent" /><span>I agree to event terms and consent to registration data processing.</span></label><Button size="lg" onClick={() => document.getElementById('consent').checked ? register.mutate() : toast.error('Consent is required')} loading={register.isPending}>Confirm registration</Button></section></div>
+  return (
+    <div className="dashboard-page">
+      <PageHeader
+        eyebrow="Event registration"
+        title={event ? `Register for ${event.title}` : 'Event registration'}
+        description="Your authenticated profile will be used for this registration."
+      />
+      <section className="review-card">
+        <h2>Confirm registration</h2>
+        <p>
+          {event?.date} · {event?.venue}, {event?.city}
+        </p>
+        <label className="checkbox-label">
+          <input type="checkbox" required id="consent" />
+          <span>I agree to event terms and consent to registration data processing.</span>
+        </label>
+        <Button
+          size="lg"
+          onClick={() =>
+            document.getElementById('consent').checked
+              ? register.mutate()
+              : toast.error('Consent is required')
+          }
+          loading={register.isPending}
+        >
+          Confirm registration
+        </Button>
+      </section>
+    </div>
+  )
 }
 
-export function FloorPlanPage({ mode }) { return <LiveFloorPlan mode={mode} /> }
+export function FloorPlanPage({ mode }) {
+  return <LiveFloorPlan mode={mode} />
+}
 
-export function SchedulePage({ admin = false }) { return <SessionEditor admin={admin} /> }
+export function SchedulePage({ admin = false }) {
+  return <SessionEditor admin={admin} />
+}
 
 export function SessionDetailPage() {
   const { sessionId } = useParams()
-  const query = useQuery({ queryKey: ['session', sessionId], queryFn: () => apiClient.get(`/sessions/${sessionId}`) })
+  const queryClient = useQueryClient()
+  const query = useQuery({
+    queryKey: ['session', sessionId],
+    queryFn: () => apiClient.get(`/sessions/${sessionId}`),
+  })
+  const registrationQuery = useQuery({
+    queryKey: ['session-registration', sessionId],
+    queryFn: () => apiClient.get('/registrations/sessions', { params: { sessionId, status: 'confirmed', limit: 1 } }),
+  })
+  const bookmarkQuery = useQuery({
+    queryKey: ['session-bookmark', sessionId],
+    queryFn: () => apiClient.get('/bookmarks', { params: { sessionId, limit: 1 } }),
+  })
   const session = unwrap(query)
-  const register = useMutation({ mutationFn: () => registrationService.registerSession(sessionId), onSuccess: () => toast.success('Session registration confirmed'), onError: (error) => toast.error(error.message) })
-  const bookmark = useMutation({ mutationFn: () => registrationService.toggleBookmark(sessionId), onSuccess: (response) => toast.success(response.message), onError: (error) => toast.error(error.message) })
-  if (query.isLoading) return <div className="route-loader"><span /><p>Loading session…</p></div>
-  if (query.isError || !session) return <EmptyState title="Unable to load session" description={query.error?.message || 'This session is unavailable.'} action={<Button onClick={() => query.refetch()}>Try again</Button>} />
-  return <div className="dashboard-page"><div className="session-detail"><main><StatusBadge status={session.status}>{session.sessionType}</StatusBadge><h1>{session.title}</h1><p>{session.description}</p><div className="session-detail__facts"><span><Clock3 /> {timeValue(session.startTime)}–{timeValue(session.endTime)}</span><span><MapPin /> {session.location}</span><span><Users /> {session.registrationCount}/{session.capacity}</span></div></main><aside><h3>Build your agenda</h3><Button onClick={() => register.mutate()}>Register for session</Button><Button variant="secondary" onClick={() => bookmark.mutate()}><Bookmark size={17} /> Toggle bookmark</Button></aside></div></div>
+  const register = useMutation({
+    mutationFn: () => registrationService.registerSession(sessionId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['session-registration', sessionId] })
+      queryClient.invalidateQueries({ queryKey: ['session', sessionId] })
+      toast.success('Session registration confirmed')
+    },
+    onError: (error) => toast.error(error.message),
+  })
+  const bookmark = useMutation({
+    mutationFn: () => registrationService.toggleBookmark(sessionId),
+    onSuccess: (response) => {
+      queryClient.invalidateQueries({ queryKey: ['session-bookmark', sessionId] })
+      queryClient.invalidateQueries({ queryKey: ['bookmarks'] })
+      toast.success(response.message)
+    },
+    onError: (error) => toast.error(error.message),
+  })
+  if (query.isLoading)
+    return (
+      <div className="route-loader">
+        <span />
+        <p>Loading session…</p>
+      </div>
+    )
+  if (query.isError || !session)
+    return (
+      <EmptyState
+        title="Unable to load session"
+        description={query.error?.message || 'This session is unavailable.'}
+        action={<Button onClick={() => query.refetch()}>Try again</Button>}
+      />
+    )
+  return (
+    <div className="dashboard-page">
+      <div className="session-detail">
+        <main>
+          <StatusBadge status={session.status}>{session.sessionType}</StatusBadge>
+          <h1>{session.title}</h1>
+          <p>{session.description}</p>
+          <div className="session-detail__facts">
+            <span>
+              <Clock3 /> {timeValue(session.startTime)}–{timeValue(session.endTime)}
+            </span>
+            <span>
+              <MapPin /> {session.location}
+            </span>
+            <span>
+              <Users /> {session.registrationCount}/{session.capacity}
+            </span>
+          </div>
+        </main>
+        <aside>
+          <h3>Build your agenda</h3>
+          {registrationQuery.isError ? (
+            <Button variant="secondary" onClick={() => registrationQuery.refetch()}>
+              Retry registration status
+            </Button>
+          ) : (
+            <Button
+              onClick={() => register.mutate()}
+              loading={registrationQuery.isLoading || register.isPending}
+              disabled={Boolean(registrationQuery.data?.data?.length)}
+            >
+              {registrationQuery.data?.data?.length ? 'Registration confirmed' : 'Register for session'}
+            </Button>
+          )}
+          {bookmarkQuery.isError ? (
+            <Button variant="secondary" onClick={() => bookmarkQuery.refetch()}>Retry bookmark status</Button>
+          ) : (
+            <Button variant="secondary" onClick={() => bookmark.mutate()} loading={bookmarkQuery.isLoading || bookmark.isPending}>
+              <Bookmark size={17} /> {bookmarkQuery.data?.data?.length ? 'Remove bookmark' : 'Bookmark and enable reminder'}
+            </Button>
+          )}
+        </aside>
+      </div>
+    </div>
+  )
 }
 
 export function BookmarksPage() {
-  const query = useQuery({ queryKey: ['bookmarks'], queryFn: () => apiClient.get('/bookmarks', { params: { limit: 100 } }) })
+  const query = useQuery({
+    queryKey: ['bookmarks'],
+    queryFn: () => apiClient.get('/bookmarks', { params: { limit: 100 } }),
+  })
   const bookmarks = query.data?.data || []
-  const sessions = useQueries({ queries: bookmarks.map((item) => ({ queryKey: ['session', item.sessionId], queryFn: () => apiClient.get(`/sessions/${item.sessionId}`), enabled: Boolean(item.sessionId) })) })
-  return <div className="dashboard-page"><PageHeader eyebrow="Saved agenda" title="Bookmarked sessions" description="Keep track of the sessions you want to attend." />{query.isError ? <EmptyState title="Unable to load bookmarks" description={query.error?.message || 'Please try again.'} action={<Button onClick={() => query.refetch()}>Try again</Button>} /> : <><div className="bookmark-grid">{bookmarks.map((item, index) => { const session = sessions[index].data?.data; return <article key={item.id}><Bookmark /><h2>{session?.title || (sessions[index].isLoading ? 'Loading session…' : 'Session unavailable')}</h2><p>{session ? `${timeValue(session.startTime)} · ${session.location}` : 'Session details could not be loaded.'}</p><Link className="button button--primary button--sm" to={`/attendee/sessions/${item.sessionId}`}>View session</Link></article> })}</div>{!query.isLoading && !bookmarks.length && <EmptyState title="No bookmarks" description="Bookmark a session to see it here." />}</>}</div>
+  const sessions = useQueries({
+    queries: bookmarks.map((item) => ({
+      queryKey: ['session', item.sessionId],
+      queryFn: () => apiClient.get(`/sessions/${item.sessionId}`),
+      enabled: Boolean(item.sessionId),
+    })),
+  })
+  return (
+    <div className="dashboard-page">
+      <PageHeader
+        eyebrow="Saved agenda"
+        title="Bookmarked sessions"
+        description="Keep track of the sessions you want to attend."
+      />
+      {query.isError ? (
+        <EmptyState
+          title="Unable to load bookmarks"
+          description={query.error?.message || 'Please try again.'}
+          action={<Button onClick={() => query.refetch()}>Try again</Button>}
+        />
+      ) : (
+        <>
+          <div className="bookmark-grid">
+            {bookmarks.map((item, index) => {
+              const session = sessions[index].data?.data
+              return (
+                <article key={item.id}>
+                  <Bookmark />
+                  <h2>
+                    {session?.title ||
+                      (sessions[index].isLoading ? 'Loading session…' : 'Session unavailable')}
+                  </h2>
+                  <p>
+                    {session
+                      ? `${timeValue(session.startTime)} · ${session.location}`
+                      : 'Session details could not be loaded.'}
+                  </p>
+                  <Link
+                    className="button button--primary button--sm"
+                    to={`/attendee/sessions/${item.sessionId}`}
+                  >
+                    View session
+                  </Link>
+                </article>
+              )
+            })}
+          </div>
+          {!query.isLoading && !bookmarks.length && (
+            <EmptyState title="No bookmarks" description="Bookmark a session to see it here." />
+          )}
+        </>
+      )}
+    </div>
+  )
 }

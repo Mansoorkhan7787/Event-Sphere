@@ -4,8 +4,8 @@
   --motion-component: 280ms;
   --motion-section: 520ms;
   --motion-page: 420ms;
-  --motion-ease: cubic-bezier(.22, 1, .36, 1);
-  --motion-ease-out: cubic-bezier(.4, 0, 1, 1);
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ease-out: cubic-bezier(0.4, 0, 1, 1);
 }
 
 html {
@@ -83,8 +83,15 @@ textarea,
   pointer-events: none;
   opacity: 0;
   transform: translateX(-70%) skewX(-18deg);
-  background: linear-gradient(100deg, transparent 25%, rgba(255,255,255,.28) 50%, transparent 75%);
-  transition: opacity var(--motion-micro) ease, transform 520ms var(--motion-ease);
+  background: linear-gradient(
+    100deg,
+    transparent 25%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 75%
+  );
+  transition:
+    opacity var(--motion-micro) ease,
+    transform 520ms var(--motion-ease);
 }
 
 .button:hover:not(:disabled)::after {
@@ -98,7 +105,7 @@ textarea,
 
 .button:active:not(:disabled),
 .icon-button:active:not(:disabled) {
-  transform: translateY(0) scale(.975);
+  transform: translateY(0) scale(0.975);
 }
 
 .button__loader {
@@ -166,7 +173,11 @@ textarea,
   inset: 0;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(320px circle at var(--pointer-x, 50%) var(--pointer-y, 50%), color-mix(in srgb, var(--accent-bright) 13%, transparent), transparent 68%);
+  background: radial-gradient(
+    320px circle at var(--pointer-x, 50%) var(--pointer-y, 50%),
+    color-mix(in srgb, var(--accent-bright) 13%, transparent),
+    transparent 68%
+  );
   transition: opacity var(--motion-component) ease;
 }
 
@@ -191,7 +202,9 @@ textarea,
 .metric-card__icon,
 .directory-card__logo,
 .empty-state__icon {
-  transition: transform var(--motion-component) var(--motion-ease), box-shadow var(--motion-component) var(--motion-ease);
+  transition:
+    transform var(--motion-component) var(--motion-ease),
+    box-shadow var(--motion-component) var(--motion-ease);
 }
 
 .metric-card:hover .metric-card__icon,
@@ -216,7 +229,7 @@ textarea,
   color: var(--text);
   border-bottom-color: var(--border);
   background: color-mix(in srgb, var(--surface) 88%, transparent);
-  box-shadow: 0 12px 34px rgba(2, 8, 23, .08);
+  box-shadow: 0 12px 34px rgba(2, 8, 23, 0.08);
   backdrop-filter: blur(20px) saturate(150%);
 }
 
@@ -248,7 +261,7 @@ textarea,
   right: 0;
   bottom: -9px;
   height: 1px;
-  opacity: .7;
+  opacity: 0.7;
   transform: scaleX(0);
   background: currentColor;
   transition: transform var(--motion-component) var(--motion-ease);
@@ -260,7 +273,9 @@ textarea,
 
 .brand__mark,
 .brand__word span {
-  transition: transform var(--motion-component) var(--motion-ease), color var(--motion-component) ease;
+  transition:
+    transform var(--motion-component) var(--motion-ease),
+    color var(--motion-component) ease;
 }
 
 .brand:hover .brand__mark {
@@ -274,7 +289,10 @@ textarea,
 .dashboard-sidebar nav a,
 .dashboard-sidebar__footer > button {
   position: relative;
-  transition: color var(--motion-micro) ease, background-color var(--motion-micro) ease, transform var(--motion-micro) var(--motion-ease);
+  transition:
+    color var(--motion-micro) ease,
+    background-color var(--motion-micro) ease,
+    transform var(--motion-micro) var(--motion-ease);
 }
 
 .dashboard-sidebar nav a:hover,
@@ -290,7 +308,7 @@ textarea,
   height: 5px;
   border-radius: 50%;
   background: #67e8f9;
-  box-shadow: 0 0 0 4px rgba(103,232,249,.1);
+  box-shadow: 0 0 0 4px rgba(103, 232, 249, 0.1);
 }
 
 .sidebar-backdrop {
@@ -310,20 +328,32 @@ textarea,
   animation: hero-copy-reveal 620ms var(--motion-ease) both;
 }
 
-.hero-section__content > :nth-child(1) { animation-delay: 100ms; }
-.hero-section__content > :nth-child(2) { animation-delay: 170ms; }
-.hero-section__content > :nth-child(3) { animation-delay: 240ms; }
-.hero-section__content > :nth-child(4) { animation-delay: 310ms; }
-.hero-section__content > :nth-child(5) { animation-delay: 390ms; }
+.hero-section__content > :nth-child(1) {
+  animation-delay: 100ms;
+}
+.hero-section__content > :nth-child(2) {
+  animation-delay: 170ms;
+}
+.hero-section__content > :nth-child(3) {
+  animation-delay: 240ms;
+}
+.hero-section__content > :nth-child(4) {
+  animation-delay: 310ms;
+}
+.hero-section__content > :nth-child(5) {
+  animation-delay: 390ms;
+}
 
 .hero-section__aside {
   animation: hero-aside-reveal 700ms 480ms var(--motion-ease) both;
-  transition: transform var(--motion-component) var(--motion-ease), background-color var(--motion-component) ease;
+  transition:
+    transform var(--motion-component) var(--motion-ease),
+    background-color var(--motion-component) ease;
 }
 
 .hero-section__aside:hover {
   transform: translateY(-4px);
-  background: rgba(8,13,23,.64);
+  background: rgba(8, 13, 23, 0.64);
 }
 
 .hero-kicker i {
@@ -336,33 +366,67 @@ textarea,
 }
 
 @keyframes hero-copy-reveal {
-  from { opacity: 0; transform: translate3d(0, 18px, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 @keyframes hero-aside-reveal {
-  from { opacity: 0; transform: translate3d(18px, 10px, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 @keyframes hero-image-settle {
-  from { opacity: .68; transform: scale(1.025); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0.68;
+    transform: scale(1.025);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 @keyframes hero-grid-drift {
-  from { background-position: 0 0; }
-  to { background-position: 40px 24px; }
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 40px 24px;
+  }
 }
 
 @keyframes accent-line {
-  from { opacity: 0; transform: scaleX(0); }
-  to { opacity: 1; transform: scaleX(1); }
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
 }
 
 @keyframes ambient-orb {
-  from { transform: translate3d(-3%, -2%, 0) scale(.94); opacity: .72; }
-  to { transform: translate3d(4%, 3%, 0) scale(1.06); opacity: 1; }
+  from {
+    transform: translate3d(-3%, -2%, 0) scale(0.94);
+    opacity: 0.72;
+  }
+  to {
+    transform: translate3d(4%, 3%, 0) scale(1.06);
+    opacity: 1;
+  }
 }
 
 /* Media, data, forms, and feedback */
@@ -373,8 +437,14 @@ textarea,
 }
 
 @keyframes media-reveal {
-  from { opacity: 0; transform: scale(1.025); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(1.025);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .event-card:hover .event-card__media img {
@@ -383,7 +453,9 @@ textarea,
 
 .status__dot {
   transform-origin: center;
-  transition: transform var(--motion-micro) var(--motion-ease), box-shadow var(--motion-micro) ease;
+  transition:
+    transform var(--motion-micro) var(--motion-ease),
+    box-shadow var(--motion-micro) ease;
 }
 
 .status:hover .status__dot {
@@ -399,8 +471,14 @@ textarea,
 }
 
 @keyframes data-grow {
-  from { opacity: 0; transform: scaleX(.35); }
-  to { opacity: 1; transform: scaleX(1); }
+  from {
+    opacity: 0;
+    transform: scaleX(0.35);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
 }
 
 .resource-list > article,
@@ -409,7 +487,10 @@ textarea,
 .quick-actions > a,
 .schedule-session,
 .notification-list article {
-  transition: background-color var(--motion-micro) ease, transform var(--motion-micro) var(--motion-ease), border-color var(--motion-micro) ease;
+  transition:
+    background-color var(--motion-micro) ease,
+    transform var(--motion-micro) var(--motion-ease),
+    border-color var(--motion-micro) ease;
 }
 
 .resource-list > article:hover,
@@ -427,7 +508,10 @@ select,
 textarea,
 .search-field,
 .floorplan__search {
-  transition: border-color var(--motion-micro) ease, box-shadow var(--motion-micro) ease, background-color var(--motion-component) ease;
+  transition:
+    border-color var(--motion-micro) ease,
+    box-shadow var(--motion-micro) ease,
+    background-color var(--motion-component) ease;
 }
 
 input:focus,
@@ -444,8 +528,14 @@ textarea:focus,
 }
 
 @keyframes validation-in {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .checkbox-label input,
@@ -453,14 +543,18 @@ textarea:focus,
 .segmented button,
 .schedule-filters button,
 .settings-layout > nav button {
-  transition: transform var(--motion-micro) var(--motion-ease), color var(--motion-micro) ease, background-color var(--motion-micro) ease, border-color var(--motion-micro) ease;
+  transition:
+    transform var(--motion-micro) var(--motion-ease),
+    color var(--motion-micro) ease,
+    background-color var(--motion-micro) ease,
+    border-color var(--motion-micro) ease;
 }
 
 .checkbox-label input:active,
 .role-selector label > span:active,
 .segmented button:active,
 .schedule-filters button:active {
-  transform: scale(.96);
+  transform: scale(0.96);
 }
 
 .faq-list details p,
@@ -469,8 +563,14 @@ textarea:focus,
 }
 
 @keyframes accordion-content {
-  from { opacity: 0; transform: translateY(-7px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(-7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .modal-backdrop {
@@ -486,13 +586,23 @@ textarea:focus,
 }
 
 @keyframes toast-arrive {
-  from { opacity: 0; transform: translate3d(18px, -8px, 0) scale(.98); }
-  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translate3d(18px, -8px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
 }
 
 .route-loader {
   background:
-    radial-gradient(circle at 50% 44%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 24%),
+    radial-gradient(
+      circle at 50% 44%,
+      color-mix(in srgb, var(--accent) 9%, transparent),
+      transparent 24%
+    ),
     var(--bg);
 }
 
@@ -506,7 +616,9 @@ textarea:focus,
 }
 
 @keyframes loader-pulse {
-  50% { opacity: .55; }
+  50% {
+    opacity: 0.55;
+  }
 }
 
 @media (max-width: 1180px) {
@@ -519,9 +631,12 @@ textarea:focus,
     visibility: hidden;
     opacity: 0;
     pointer-events: none;
-    transform: translate3d(0, -10px, 0) scale(.985);
+    transform: translate3d(0, -10px, 0) scale(0.985);
     transform-origin: 50% 0;
-    transition: opacity var(--motion-component) var(--motion-ease), transform var(--motion-component) var(--motion-ease), visibility var(--motion-component);
+    transition:
+      opacity var(--motion-component) var(--motion-ease),
+      transform var(--motion-component) var(--motion-ease),
+      visibility var(--motion-component);
   }
 
   .public-nav__links.is-open {
@@ -544,12 +659,14 @@ textarea:focus,
     inset: 0;
     display: block;
     border: 0;
-    background: rgba(2, 8, 23, .58);
+    background: rgba(2, 8, 23, 0.58);
     backdrop-filter: blur(3px);
   }
 
   .dashboard-sidebar {
-    transition: left var(--motion-component) var(--motion-ease), box-shadow var(--motion-component) ease;
+    transition:
+      left var(--motion-component) var(--motion-ease),
+      box-shadow var(--motion-component) ease;
   }
 
   .motion-ready [data-motion-reveal='true'] {
@@ -610,9 +727,9 @@ textarea:focus,
   *::before,
   *::after {
     scroll-behavior: auto !important;
-    animation-duration: .01ms !important;
+    animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: .01ms !important;
+    transition-duration: 0.01ms !important;
     transition-delay: 0ms !important;
   }
 

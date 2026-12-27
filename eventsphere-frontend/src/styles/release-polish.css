@@ -72,7 +72,7 @@
   margin-bottom: 28px;
   font-size: clamp(52px, 5.2vw, 82px);
   line-height: 1.02;
-  letter-spacing: -.05em;
+  letter-spacing: -0.05em;
   text-wrap: balance;
 }
 
@@ -140,6 +140,6 @@
     margin-bottom: 24px;
     font-size: clamp(42px, 12vw, 58px);
     line-height: 1.01;
-    letter-spacing: -.045em;
+    letter-spacing: -0.045em;
   }
 }

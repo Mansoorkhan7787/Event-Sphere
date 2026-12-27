@@ -24,6 +24,10 @@ export const eventService = {
       : await apiClient.get(endpoints.events.root, { params })
     return { ...response, data: response.data.map(expoView) }
   },
+  getAllForAnalytics: async () => {
+    const response = env.useMocks ? await delay(collection(events)) : await getAllPages(endpoints.events.root, {})
+    return { ...response, data: response.data.map(expoView) }
+  },
   getById: async (id) => {
     const response = env.useMocks
       ? await delay({ success: true, data: events.find((item) => item.id === id) })
@@ -63,10 +67,10 @@ export const sessionService = {
   getByEvent: async (id) => {
     const response = env.useMocks
       ? await delay(collection(sessions))
-      : await apiClient.get('/sessions', { params: { expoId: id, limit: 100 } })
+      : await getAllPages('/sessions', { expoId: id })
     return {
       ...response,
-      data: response.data.map((session) => ({
+      data: [...response.data].sort((a, b) => new Date(a.startTime) - new Date(b.startTime)).map((session) => ({
         ...session,
         id: session.id || session._id,
         type: session.sessionType || session.type,
@@ -139,6 +143,7 @@ const getAllPages = async (url, params) => {
 }
 
 export const boothService = {
+  getMyAllocated: () => getAllPages('/booths/mine', { status: 'confirmed' }),
   getByEvent: (expoId) => getAllPages('/booths', { expoId }),
   getPendingReservations: (expoId) =>
     getAllPages('/booth-reservations', { expoId, status: 'pending' }),

@@ -10,18 +10,31 @@ import { historyCutoff } from '../src/utils/eventDates.js'
 
 const app = createApp()
 const userId = '507f1f77bcf86cd799439011'
-const token = jwt.sign({ role: 'attendee', sid: 'test-session' }, env.jwtSecret, { subject: userId, issuer: 'eventsphere-api', audience: 'eventsphere-web', expiresIn: '5m' })
+const token = jwt.sign({ role: 'attendee', sid: 'test-session' }, env.jwtSecret, {
+  subject: userId,
+  issuer: 'eventsphere-api',
+  audience: 'eventsphere-web',
+  expiresIn: '5m',
+})
 afterEach(() => vi.restoreAllMocks())
 
 describe('event history', () => {
   it('keeps an event active through its full final date in Karachi', () => {
-    expect(historyCutoff(new Date('2026-12-25T18:59:59Z'), 'Asia/Karachi').toISOString()).toBe('2026-12-25T00:00:00.000Z')
-    expect(historyCutoff(new Date('2026-12-25T19:00:00Z'), 'Asia/Karachi').toISOString()).toBe('2026-12-26T00:00:00.000Z')
+    expect(historyCutoff(new Date('2026-12-25T18:59:59Z'), 'Asia/Karachi').toISOString()).toBe(
+      '2026-12-25T00:00:00.000Z',
+    )
+    expect(historyCutoff(new Date('2026-12-25T19:00:00Z'), 'Asia/Karachi').toISOString()).toBe(
+      '2026-12-26T00:00:00.000Z',
+    )
   })
   it('limits attendee history to their own confirmed or attended registrations and ended expos', async () => {
     vi.spyOn(User, 'findById').mockResolvedValue({ _id: userId, role: 'attendee', isActive: true })
-    const aggregate = vi.spyOn(EventRegistration, 'aggregate').mockResolvedValue([{ data: [{ id: 'expo-1', title: 'Past Expo' }], count: [{ total: 1 }] }])
-    const response = await request(app).get('/api/v1/history/events?page=2&limit=12').set('Authorization', `Bearer ${token}`)
+    const aggregate = vi
+      .spyOn(EventRegistration, 'aggregate')
+      .mockResolvedValue([{ data: [{ id: 'expo-1', title: 'Past Expo' }], count: [{ total: 1 }] }])
+    const response = await request(app)
+      .get('/api/v1/history/events?page=2&limit=12')
+      .set('Authorization', `Bearer ${token}`)
     expect(response.status).toBe(200)
     const pipeline = aggregate.mock.calls[0][0]
     expect(String(pipeline[0].$match.attendeeId)).toBe(userId)
@@ -32,17 +45,27 @@ describe('event history', () => {
     expect(response.body.pagination.total).toBe(1)
   })
   it('shows ended expos to administrators and forbids exhibitors', async () => {
-    const user = vi.spyOn(User, 'findById').mockResolvedValue({ _id: userId, role: 'admin', isActive: true })
+    const user = vi
+      .spyOn(User, 'findById')
+      .mockResolvedValue({ _id: userId, role: 'admin', isActive: true })
     const aggregate = vi.spyOn(Expo, 'aggregate').mockResolvedValue([{ data: [], count: [] }])
-    expect((await request(app).get('/api/v1/history/events').set('Authorization', `Bearer ${token}`)).status).toBe(200)
+    expect(
+      (await request(app).get('/api/v1/history/events').set('Authorization', `Bearer ${token}`))
+        .status,
+    ).toBe(200)
     expect(aggregate.mock.calls[0][0][0].$match.endDate.$lt).toEqual(historyCutoff())
     user.mockResolvedValue({ _id: userId, role: 'exhibitor', isActive: true })
-    expect((await request(app).get('/api/v1/history/events').set('Authorization', `Bearer ${token}`)).status).toBe(403)
+    expect(
+      (await request(app).get('/api/v1/history/events').set('Authorization', `Bearer ${token}`))
+        .status,
+    ).toBe(403)
   })
   it('does not register attendees for an event after its final date', async () => {
     vi.spyOn(User, 'findById').mockResolvedValue({ _id: userId, role: 'attendee', isActive: true })
     const find = vi.spyOn(Expo, 'findOneAndUpdate').mockResolvedValue(null)
-    const response = await request(app).post('/api/v1/registrations/events/507f1f77bcf86cd799439012').set('Authorization', `Bearer ${token}`)
+    const response = await request(app)
+      .post('/api/v1/registrations/events/507f1f77bcf86cd799439012')
+      .set('Authorization', `Bearer ${token}`)
     expect(response.status).toBe(409)
     expect(find.mock.calls[0][0].endDate.$gte).toEqual(historyCutoff())
   })

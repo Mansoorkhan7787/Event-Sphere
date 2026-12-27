@@ -6,5 +6,6 @@ export const authService = {
   logout: () => apiClient.post(endpoints.auth.logout),
   me: () => apiClient.get(endpoints.auth.me),
   forgotPassword: (email) => apiClient.post(endpoints.auth.forgotPassword, { email }),
-  resetPassword: (token, password) => apiClient.post(endpoints.auth.resetPassword, { token, password }),
+  resetPassword: (token, password) =>
+    apiClient.post(endpoints.auth.resetPassword, { token, password }),
 }

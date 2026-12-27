@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { apiClient } from '../api/axiosClient'
 
 const originalAdapter = apiClient.defaults.adapter
-afterEach(() => { apiClient.defaults.adapter = originalAdapter })
+afterEach(() => {
+  apiClient.defaults.adapter = originalAdapter
+})
 
 describe('session refresh', () => {
   it('shares one refresh when several requests expire together', async () => {
@@ -20,7 +22,11 @@ describe('session refresh', () => {
       return { data: { success: true }, status: 200, statusText: 'OK', headers: {}, config }
     }
 
-    const results = await Promise.all([apiClient.get('/events'), apiClient.get('/notifications'), apiClient.get('/bookmarks')])
+    const results = await Promise.all([
+      apiClient.get('/events'),
+      apiClient.get('/notifications'),
+      apiClient.get('/bookmarks'),
+    ])
     expect(refresh).toHaveBeenCalledTimes(1)
     expect(results.every((result) => result.success)).toBe(true)
   })

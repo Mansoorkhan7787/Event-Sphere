@@ -40,6 +40,10 @@ export const upsertMyProfile = asyncHandler(async (req, res) => {
   sendSuccess(res, { data: profile })
 })
 export const submitApplication = asyncHandler(async (req, res) => {
+  if (!req.body.companyDetails || typeof req.body.companyDetails.companyName !== 'string' || !req.body.companyDetails.companyName.trim())
+    throw badRequest('Company name is required')
+  if (typeof req.body.productsDescription !== 'string' || !req.body.productsDescription.trim())
+    throw badRequest('Please describe your products or services')
   const profile = await profileFor(req.auth.userId)
   const expo = await Expo.findOne({ _id: req.body.expoId, status: 'published' })
   if (!expo) throw notFound('Published expo')
@@ -76,22 +80,29 @@ export const submitApplication = asyncHandler(async (req, res) => {
   sendSuccess(res, { statusCode: 201, data: application })
 })
 export const reviewApplication = asyncHandler(async (req, res) => {
-  const application = await ExhibitorApplication.findById(req.params.id).populate('exhibitorId')
-  if (!application) throw notFound('Application')
   if (!['approved', 'rejected'].includes(req.body.status))
     throw badRequest('Status must be approved or rejected')
-  application.status = req.body.status
-  application.rejectionReason = req.body.reason
-  application.reviewedBy = req.auth.userId
-  application.reviewedAt = new Date()
-  application.statusHistory.push({
-    status: req.body.status,
-    changedBy: req.auth.userId,
-    reason: req.body.reason,
-  })
-  await application.save()
+  const reason = typeof req.body.reason === 'string' ? req.body.reason.trim().slice(0, 2000) : ''
+  const application = await ExhibitorApplication.findOneAndUpdate(
+    { _id: req.params.id, status: 'pending' },
+    {
+      $set: {
+        status: req.body.status,
+        rejectionReason: req.body.status === 'rejected' ? reason : '',
+        reviewedBy: req.auth.userId,
+        reviewedAt: new Date(),
+      },
+      $push: { statusHistory: { status: req.body.status, changedBy: req.auth.userId, reason } },
+    },
+    { new: true, runValidators: true },
+  ).populate('exhibitorId')
+  if (!application) {
+    if (!(await ExhibitorApplication.exists({ _id: req.params.id }))) throw notFound('Application')
+    throw conflict('This application has already been reviewed', 'APPLICATION_ALREADY_REVIEWED')
+  }
   req.app.get('io')?.emit('resource:changed', {})
-  await Notification.create({
+  try {
+    await Notification.create({
     userId: application.exhibitorId.userId,
     title: 'Application updated',
     message: `Your application is ${req.body.status}.`,
@@ -99,11 +110,14 @@ export const reviewApplication = asyncHandler(async (req, res) => {
     relatedEntityId: application._id,
     relatedEntityType: 'ExhibitorApplication',
   })
-  req.app.get('io')?.to(`user:${application.exhibitorId.userId}`).emit('notification:new', {
+    req.app.get('io')?.to(`user:${application.exhibitorId.userId}`).emit('notification:new', {
     type: 'applicationStatus',
     applicationId: application._id,
     status: application.status,
-  })
+    })
+  } catch (error) {
+    req.log?.error({ err: error }, 'Application decision notification could not be saved')
+  }
   sendSuccess(res, { data: application })
 })
 export const reserveBooth = asyncHandler(async (req, res) => {
@@ -339,6 +353,8 @@ export const toggleBookmark = asyncHandler(async (req, res) => {
     req.app.get('io')?.to(`user:${req.auth.userId}`).emit('resource:changed', {})
     return sendSuccess(res, { message: 'Bookmark removed', data: null })
   }
+  if (!(await Session.exists({ _id: req.params.sessionId, status: 'scheduled' })))
+    throw notFound('Scheduled session')
   const data = await Bookmark.create({
     userId: req.auth.userId,
     sessionId: req.params.sessionId,
@@ -373,6 +389,7 @@ export const recordBoothVisit = asyncHandler(async (req, res) => {
       entityType: 'Booth',
       metadata: { source: req.body.source || 'floorPlan' },
     }))
+  if (!recent) req.app.get('io')?.emit('resource:changed', { resource: 'AnalyticsEvent', expoId: booth.expoId })
   sendSuccess(res, {
     statusCode: recent ? 200 : 201,
     message: recent ? 'Booth visit already recorded recently' : 'Booth visit recorded',
@@ -429,17 +446,12 @@ export const analyticsReport = asyncHandler(async (req, res) => {
   if (!expo) throw notFound('Expo')
   const sessionIds = await Session.find({ expoId }).distinct('_id')
   const [
-    events,
     registrations,
     sessionRegistrations,
     approvedExhibitors,
     boothTraffic,
     sessionPopularity,
   ] = await Promise.all([
-    AnalyticsEvent.aggregate([
-      { $match: { expoId } },
-      { $group: { _id: '$eventType', count: { $sum: 1 } } },
-    ]),
     EventRegistration.countDocuments({ expoId, status: { $ne: 'cancelled' } }),
     SessionRegistration.countDocuments({
       status: { $ne: 'cancelled' },
@@ -478,12 +490,16 @@ export const analyticsReport = asyncHandler(async (req, res) => {
     ['event registrations', registrations],
     ['session registrations', sessionRegistrations],
     ['approved exhibitors', approvedExhibitors],
-    ...events.map((item) => [`digital event: ${item._id}`, item.count]),
+    ['booth visits', boothTraffic.reduce((total, item) => total + item.value, 0)],
     ...boothTraffic.map((item) => [item.label, item.value]),
     ...sessionPopularity.map((item) => [item.label, item.value]),
   ]
   const csv = rows
-    .map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(','))
+    .map((row) => row.map((value) => {
+      const text = String(value)
+      const safe = /^\s*[=+@-]/.test(text) ? `'${text}` : text
+      return `"${safe.replaceAll('"', '""')}"`
+    }).join(','))
     .join('\n')
   res
     .set({

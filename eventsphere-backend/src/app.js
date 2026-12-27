@@ -34,16 +34,36 @@ export const createApp = () => {
   app.use((req, _res, next) => {
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next()
     const origin = req.get('origin')
-    if ((origin && origin !== env.frontendUrl) || (!origin && req.get('sec-fetch-site') === 'cross-site')) return next(forbidden('Request origin is not allowed'))
+    if (
+      (origin && origin !== env.frontendUrl) ||
+      (!origin && req.get('sec-fetch-site') === 'cross-site')
+    )
+      return next(forbidden('Request origin is not allowed'))
     return next()
   })
-  app.get('/health', (_req, res) => res.json({ success: true, message: 'EventSphere API is healthy', data: { uptime: process.uptime() } }))
+  app.get('/health', (_req, res) =>
+    res.json({
+      success: true,
+      message: 'EventSphere API is healthy',
+      data: { uptime: process.uptime() },
+    }),
+  )
   app.get('/ready', (_req, res) => {
     const ready = mongoose.connection.readyState === 1
-    res.status(ready ? 200 : 503).json({ success: ready, message: ready ? 'API is ready' : 'Database is not connected', data: { database: ready ? 'connected' : 'disconnected' } })
+    res.status(ready ? 200 : 503).json({
+      success: ready,
+      message: ready ? 'API is ready' : 'Database is not connected',
+      data: { database: ready ? 'connected' : 'disconnected' },
+    })
   })
-  const openapi = YAML.parse(fs.readFileSync(new URL('../docs/openapi.yaml', import.meta.url), 'utf8'))
-  app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(openapi, { customSiteTitle: 'EventSphere API Docs' }))
+  const openapi = YAML.parse(
+    fs.readFileSync(new URL('../docs/openapi.yaml', import.meta.url), 'utf8'),
+  )
+  app.use(
+    '/api-docs',
+    swaggerUi.serve,
+    swaggerUi.setup(openapi, { customSiteTitle: 'EventSphere API Docs' }),
+  )
   app.use('/api/v1/auth', authRouter)
   app.use('/api/v1/conversations', messagingRoutes)
   app.use('/api/v1/notifications', notificationRoutes)

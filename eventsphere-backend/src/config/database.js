@@ -5,9 +5,16 @@ import { logger } from './logger.js'
 
 let ready = false
 
-mongoose.connection.on('connected', () => { ready = true })
-mongoose.connection.on('disconnected', () => { ready = false; logger.warn('MongoDB disconnected') })
-mongoose.connection.on('error', (error) => { logger.error({ err: error }, 'MongoDB connection error') })
+mongoose.connection.on('connected', () => {
+  ready = true
+})
+mongoose.connection.on('disconnected', () => {
+  ready = false
+  logger.warn('MongoDB disconnected')
+})
+mongoose.connection.on('error', (error) => {
+  logger.error({ err: error }, 'MongoDB connection error')
+})
 
 export async function connectDatabase() {
   if (!env.mongodbUri) {
@@ -15,7 +22,8 @@ export async function connectDatabase() {
     return false
   }
   if (mongoose.connection.readyState === 1) return true
-  if (env.mongodbUri.startsWith('mongodb+srv://') && env.mongodbDnsServers.length) dns.setServers(env.mongodbDnsServers)
+  if (env.mongodbUri.startsWith('mongodb+srv://') && env.mongodbDnsServers.length)
+    dns.setServers(env.mongodbDnsServers)
   try {
     await mongoose.connect(env.mongodbUri, {
       dbName: env.dbName,
@@ -43,4 +51,3 @@ export async function disconnectDatabase() {
   if (mongoose.connection.readyState !== 0) await mongoose.disconnect()
   ready = false
 }
-

@@ -33,7 +33,9 @@ test('attendee can inspect and filter the accessible floor plan', async ({ page 
   await expect(table.getByRole('row')).toHaveCount(2)
   await table.getByRole('row', { name: /A-01 Premium allocated Nexora Systems/ }).click()
   await expect(page.getByRole('heading', { name: 'A-01' })).toBeVisible()
-  await expect(page.locator('.floorplan__panel dd').filter({ hasText: 'Nexora Systems' })).toBeVisible()
+  await expect(
+    page.locator('.floorplan__panel dd').filter({ hasText: 'Nexora Systems' }),
+  ).toBeVisible()
 })
 
 test('dashboard modal enters accessibly and closes with Escape', async ({ page }) => {

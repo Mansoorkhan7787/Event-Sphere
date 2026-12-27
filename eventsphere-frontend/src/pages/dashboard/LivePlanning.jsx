@@ -40,7 +40,11 @@ export function SessionEditor({ admin }) {
         speakers: v.speaker.trim()
           ? v.speaker
               .split(',')
-              .map((name) => ({ fullName: name.trim() }))
+              .map((name) => {
+                const fullName = name.trim()
+                const existing = editing?.speakers?.find((speaker) => speaker.fullName === fullName)
+                return { ...existing, fullName }
+              })
               .filter((speaker) => speaker.fullName)
           : [],
       }
@@ -182,10 +186,11 @@ export function SessionEditor({ admin }) {
         <main>
           {query.data?.data?.map((session) => (
             <article className="schedule-session" key={session.id}>
-              <time>{new Date(session.startTime).toLocaleString()}</time>
+              <time>{new Date(session.startTime).toLocaleString()} – {new Date(session.endTime).toLocaleString()}</time>
               <div>
                 <StatusBadge status={session.status}>{session.sessionType}</StatusBadge>
                 <h2>{session.title}</h2>
+                {session.topic && <p>Topic: {session.topic}</p>}
                 <p>
                   {session.speaker} · {session.location}
                 </p>
@@ -222,7 +227,9 @@ export function SessionEditor({ admin }) {
           ))}
         </main>
       </div>
-      {!query.isLoading && !query.data?.data?.length && (
+      {query.isLoading && <p>Loading schedule...</p>}
+      {query.isError && <p role="alert">Unable to load the schedule. Please try again.</p>}
+      {!query.isLoading && !query.isError && !query.data?.data?.length && (
         <EmptyState title="No sessions yet" description="The schedule has not been published." />
       )}
     </div>
@@ -274,6 +281,7 @@ export function LiveFloorPlan({ mode }) {
   const reserve = useMutation({
     mutationFn: (id) => boothService.reserve(eventId, id),
     onSuccess: () => {
+      setSelected(null)
       refresh()
       toast.success('Booth reserved; awaiting organizer approval')
     },
@@ -458,7 +466,7 @@ export function LiveFloorPlan({ mode }) {
           {reservations.data?.data?.map((item) => (
             <p key={item.id}>
               Booth {booths.find((booth) => booth.id === item.boothId)?.boothNumber || item.boothId}{' '}
-              · Exhibitor {item.exhibitorId}{' '}
+              · Exhibitor {item.exhibitorName || item.exhibitorId}{' '}
               <Button
                 size="sm"
                 disabled={allocate.isPending}

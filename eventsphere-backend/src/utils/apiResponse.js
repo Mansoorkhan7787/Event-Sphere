@@ -1,4 +1,7 @@
-export const sendSuccess = (response, { statusCode = 200, message = 'Operation completed successfully', data = null, pagination } = {}) => {
+export const sendSuccess = (
+  response,
+  { statusCode = 200, message = 'Operation completed successfully', data = null, pagination } = {},
+) => {
   const body = { success: true, message, data }
   if (pagination) body.pagination = pagination
   return response.status(statusCode).json(body)
@@ -15,4 +18,3 @@ export const toPublicId = (document) => {
   delete value.loginLockedUntil
   return value
 }
-

@@ -1,6 +1,13 @@
 import { Router } from 'express'
 import { authenticate } from '../middleware/auth.js'
-import { createConversation, listConversations, listMessages, listRecipients, markRead, sendMessage } from '../controllers/messagingController.js'
+import {
+  createConversation,
+  listConversations,
+  listMessages,
+  listRecipients,
+  markRead,
+  sendMessage,
+} from '../controllers/messagingController.js'
 export const messagingRoutes = Router()
 messagingRoutes.use(authenticate)
 messagingRoutes.get('/', listConversations)

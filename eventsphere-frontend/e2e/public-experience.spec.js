@@ -11,13 +11,21 @@ test('visitor can discover an expo from the public experience', async ({ page })
   await expect(page.getByRole('heading', { name: /Where industries connect/ })).toBeVisible()
   const hero = page.getByRole('img', { name: /Professionals networking/ })
   await expect(hero).toBeVisible()
-  await expect.poll(() => hero.evaluate((image) => image.complete && image.naturalWidth > 0)).toBe(true)
+  await expect
+    .poll(() => hero.evaluate((image) => image.complete && image.naturalWidth > 0))
+    .toBe(true)
 
   await page.getByRole('link', { name: 'Explore upcoming expos' }).click()
   await expect(page).toHaveURL(/\/events$/)
-  await expect(page.getByRole('heading', { name: /Find the expo that moves your work forward/ })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: /Find the expo that moves your work forward/ }),
+  ).toBeVisible()
 
-  await page.getByRole('article').filter({ hasText: 'Global Tech Nexus 2027' }).getByRole('link', { name: 'View expo details' }).click()
+  await page
+    .getByRole('article')
+    .filter({ hasText: 'Global Tech Nexus 2027' })
+    .getByRole('link', { name: 'View expo details' })
+    .click()
   await expect(page).toHaveURL(/\/events\/global-tech-2027$/)
   await expect(page.getByRole('heading', { name: 'Global Tech Nexus 2027' })).toBeVisible()
 })
@@ -32,7 +40,9 @@ test('theme preference persists after navigation and reload', async ({ page }) =
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
 })
 
-test('desktop header keeps navigation groups and hero copy clearly separated', async ({ page }, testInfo) => {
+test('desktop header keeps navigation groups and hero copy clearly separated', async ({
+  page,
+}, testInfo) => {
   test.skip(testInfo.project.name === 'mobile-chromium', 'Desktop header geometry assertion')
   await page.setViewportSize({ width: 1920, height: 840 })
   await resetClientState(page)
@@ -48,9 +58,13 @@ test('desktop header keeps navigation groups and hero copy clearly separated', a
   expect(kickerBox).not.toBeNull()
   expect(kickerBox.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height + 24)
 
-  const linkBoxes = await Promise.all((await page.locator('.public-nav__links a').all()).map((link) => link.boundingBox()))
+  const linkBoxes = await Promise.all(
+    (await page.locator('.public-nav__links a').all()).map((link) => link.boundingBox()),
+  )
   for (let index = 1; index < linkBoxes.length; index += 1) {
-    expect(linkBoxes[index].x - (linkBoxes[index - 1].x + linkBoxes[index - 1].width)).toBeGreaterThanOrEqual(24)
+    expect(
+      linkBoxes[index].x - (linkBoxes[index - 1].x + linkBoxes[index - 1].width),
+    ).toBeGreaterThanOrEqual(24)
   }
 })
 
@@ -66,7 +80,9 @@ test('mobile navigation exposes the public destinations', async ({ page }, testI
   await expect(navigation.getByRole('link', { name: 'Create account' })).toBeVisible()
 })
 
-test('motion system respects reduced-motion preferences and keeps content available', async ({ page }) => {
+test('motion system respects reduced-motion preferences and keeps content available', async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await resetClientState(page)
 
@@ -76,7 +92,9 @@ test('motion system respects reduced-motion preferences and keeps content availa
   await expect(page.locator('.scroll-progress')).toBeHidden()
 })
 
-test('public navigation gains a readable fixed surface after scrolling', async ({ page }, testInfo) => {
+test('public navigation gains a readable fixed surface after scrolling', async ({
+  page,
+}, testInfo) => {
   test.skip(testInfo.project.name === 'mobile-chromium', 'Desktop scroll-state assertion')
   await resetClientState(page)
   await expect(page.getByRole('heading', { name: /Where industries connect/ })).toBeVisible()
