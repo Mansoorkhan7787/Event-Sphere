@@ -45,3 +45,7 @@
 .company-profile-public__logo{overflow:hidden}.company-profile-public__logo img{object-fit:contain}
 @media(max-width:1000px){.account-settings__layout{grid-template-columns:1fr}.account-settings__identity{display:grid;grid-template-columns:56px minmax(0,1fr);column-gap:16px;align-items:center}.account-settings__avatar{grid-row:span 3}.account-settings__identity h2{margin:0}.account-settings__identity>p{margin:2px 0}.account-settings__role{width:fit-content;margin-top:5px}.account-settings__identity-note{grid-column:1/-1;margin-top:18px;padding-top:15px}}
 @media(max-width:600px){.account-settings__card,.account-settings__identity{padding:20px}.account-settings__fields{grid-template-columns:1fr}.account-settings__wide{grid-column:auto}.account-settings__actions{align-items:stretch;flex-direction:column}.account-settings__actions .button{width:100%}.account-settings__password-actions{flex-wrap:wrap}.account-settings__password-actions .button{flex:1}}
+
+@media (max-width: 1000px) {
+  .company-settings__preview { grid-column: 1 / -1; justify-self: start; }
+}
