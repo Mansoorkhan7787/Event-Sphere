@@ -65,7 +65,7 @@ export function SupportPage({ admin = false }) {
           title="Feedback and support requests"
           description="Review suggestions and issues submitted by users."
         />
-        <section className="resource-panel">
+        <section className="resource-panel support-queue">
           {(query.isLoading || inquiries.isLoading) && <p>Loading support requests…</p>}
           {(query.isError || inquiries.isError) && (
             <div role="alert">
@@ -96,10 +96,9 @@ export function SupportPage({ admin = false }) {
                       {item.fullName} · {item.email}
                     </small>
                   )}
+                  <p className="support-queue__description">{item.description}</p>
                 </div>
-                <span className="resource-list__context">{item.description}</span>
                 <StatusBadge status={item.status} />
-                <span className="mono resource-list__id">{item.id}</span>
                 <Button
                   size="sm"
                   variant="secondary"

@@ -532,3 +532,27 @@
     display: none;
   }
 }
+
+.support-queue .resource-list > article {
+  grid-template-columns: 36px minmax(0, 1fr) auto auto;
+}
+.support-queue__description {
+  margin: 5px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .support-queue .resource-list > article {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+  }
+  .support-queue .resource-list > article .status {
+    grid-column: 2;
+  }
+  .support-queue .resource-list > article > button {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+}
