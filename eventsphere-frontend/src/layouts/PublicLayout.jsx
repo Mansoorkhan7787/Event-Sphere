@@ -5,10 +5,13 @@ import { Link, NavLink } from 'react-router-dom'
 import { Brand } from '../components/Brand'
 import { AnimatedOutlet } from '../components/motion/MotionSystem'
 import { ThemeToggle } from '../components/ThemeToggle'
+import { useAppStore } from '../stores/useAppStore'
 
 const links = [['Expos', '/events'], ['Exhibitors', '/exhibitors'], ['About', '/about'], ['Contact', '/contact']]
 
 export function PublicLayout() {
+  const currentUser = useAppStore((state) => state.currentUser)
+  const dashboard = ['admin', 'attendee', 'exhibitor'].includes(currentUser?.role) ? `/${currentUser.role}/dashboard` : null
   const [open, setOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
 
@@ -24,13 +27,11 @@ export function PublicLayout() {
       <Brand />
       <nav className={open ? 'public-nav__links is-open' : 'public-nav__links'} aria-label="Primary navigation">
         {links.map(([label, to]) => <NavLink key={to} to={to} onClick={() => setOpen(false)}>{label}</NavLink>)}
-        <Link className="mobile-nav-auth" to="/login" onClick={() => setOpen(false)}>Log in</Link>
-        <Link className="mobile-nav-auth" to="/register" onClick={() => setOpen(false)}>Create account</Link>
+        {dashboard ? <Link className="mobile-nav-auth" to={dashboard} onClick={() => setOpen(false)}>My dashboard</Link> : <><Link className="mobile-nav-auth" to="/login" onClick={() => setOpen(false)}>Log in</Link><Link className="mobile-nav-auth" to="/register" onClick={() => setOpen(false)}>Create account</Link></>}
       </nav>
       <div className="public-nav__actions">
         <ThemeToggle />
-        <Link className="button button--ghost button--sm hide-mobile" to="/login">Log in</Link>
-        <Link className="button button--primary button--sm hide-mobile" to="/register">Get started</Link>
+        {dashboard ? <Link className="button button--primary button--sm hide-mobile" to={dashboard}>My dashboard</Link> : <><Link className="button button--ghost button--sm hide-mobile" to="/login">Log in</Link><Link className="button button--primary button--sm hide-mobile" to="/register">Get started</Link></>}
         <button type="button" className="icon-button nav-toggle" onClick={() => setOpen(!open)} aria-label="Toggle navigation" aria-expanded={open}>
           <AnimatePresence mode="wait" initial={false}>
             {open
