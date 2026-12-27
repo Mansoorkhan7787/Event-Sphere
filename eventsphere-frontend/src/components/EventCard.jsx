@@ -14,7 +14,7 @@ export function EventCard({ event, compact = false }) {
       <p className="mono event-card__date"><CalendarDays size={15} />{event.date}</p>
       <h3>{event.title}</h3>
       <p>{event.description}</p>
-      <div className="event-card__meta"><span><MapPin size={15} />{event.city}</span><span>{event.exhibitors} exhibitors</span></div>
+      <div className="event-card__meta"><span><MapPin size={15} />{event.city}</span>{event.exhibitors != null && <span>{event.exhibitors} exhibitors</span>}</div>
       <Link className="text-link" to={`/events/${event.id}`}>View expo details</Link>
     </div>
   </article>

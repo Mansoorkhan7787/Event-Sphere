@@ -17,7 +17,7 @@ export const expoView = (raw = {}) => ({
   ...normalizeEntity(raw), image: raw.coverImageUrl || '/favicon.svg',
   date: raw.startDate ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(raw.startDate)) : 'Date TBA',
   isoDate: raw.startDate || '', time: [raw.openingTime, raw.closingTime].filter(Boolean).join(' – ') || 'Schedule TBA',
-  exhibitors: raw.exhibitorCount || 0, attendees: raw.registrationCount || 0,
+  exhibitors: raw.exhibitorCount ?? null, attendees: raw.registrationCount || 0,
   availability: raw.maxAttendees ? `${Math.max(raw.maxAttendees - (raw.registrationCount || 0), 0)} places remaining` : 'Available',
 })
 
