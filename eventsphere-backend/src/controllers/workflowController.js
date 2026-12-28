@@ -241,6 +241,46 @@ export const allocateBooth = asyncHandler(async (req, res) => {
   }
   sendSuccess(res, { data: reservation })
 })
+export const assignBoothToApplication = asyncHandler(async (req, res) => {
+  const application = await ExhibitorApplication.findById(req.params.id)
+  if (!application) throw notFound('Application')
+  if (application.status !== 'approved')
+    throw conflict('Approve this application before assigning a booth.', 'APPLICATION_NOT_APPROVED')
+  if (!mongoose.isValidObjectId(req.body?.boothId)) throw badRequest('Select an available booth.')
+  const { booth, reservation } = await withBoothReservationLock(application.expoId, application.exhibitorId, async () => {
+    const existing = await BoothReservation.exists({
+      expoId: application.expoId, exhibitorId: application.exhibitorId,
+      $or: [{ status: 'confirmed' }, { status: 'pending', expiresAt: { $gt: new Date() } }],
+    })
+    if (existing) throw conflict('This exhibitor already has an active booth reservation for this expo.', 'EXHIBITOR_BOOTH_LIMIT')
+    const booth = await Booth.findOneAndUpdate(
+      { _id: req.body.boothId, expoId: application.expoId, status: 'available' },
+      { $set: { status: 'allocated', allocatedExhibitorId: application.exhibitorId }, $inc: { version: 1 } },
+      { new: true },
+    )
+    if (!booth) throw conflict('This booth is no longer available for this expo.', 'BOOTH_UNAVAILABLE')
+    try {
+      const reservation = await BoothReservation.create({
+        boothId: booth._id, expoId: application.expoId, exhibitorId: application.exhibitorId,
+        applicationId: application._id, status: 'confirmed', allocatedAt: new Date(),
+        allocatedBy: req.auth.userId, expiresAt: new Date(Date.now() + env.reservationTtlMinutes * 60000),
+      })
+      return { booth, reservation }
+    } catch (error) {
+      await Booth.updateOne({ _id: booth._id, status: 'allocated', allocatedExhibitorId: application.exhibitorId }, { $set: { status: 'available' }, $unset: { allocatedExhibitorId: 1 } })
+      throw error
+    }
+  })
+  req.app.get('io')?.emit('resource:changed', { resource: 'Booth', expoId: application.expoId })
+  try {
+    const profile = await ExhibitorProfile.findById(application.exhibitorId).select('userId')
+    if (profile) {
+      await Notification.create({ userId: profile.userId, title: 'Booth allocated', message: `The organizer allocated booth ${booth.boothNumber} to you.`, type: 'boothAllocation', relatedEntityId: reservation._id, relatedEntityType: 'BoothReservation' })
+      req.app.get('io')?.to(`user:${profile.userId}`).emit('notification:new', { type: 'boothAllocation' })
+    }
+  } catch (error) { req.log?.error({ err: error }, 'Booth allocation notification could not be saved') }
+  sendSuccess(res, { statusCode: 201, message: 'Booth allocated', data: reservation })
+})
 export const releaseBooth = asyncHandler(async (req, res) => {
   const ownership =
     req.auth.role === 'exhibitor' ? { exhibitorId: (await profileFor(req.auth.userId))._id } : {}

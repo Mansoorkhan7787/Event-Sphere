@@ -3,6 +3,7 @@ import { authenticate, authorize } from '../middleware/auth.js'
 import { downloadTicket } from '../controllers/ticketController.js'
 import {
   allocateBooth,
+  assignBoothToApplication,
   analyticsReport,
   analyticsSummary,
   cancelExpoRegistration,
@@ -29,6 +30,7 @@ workflowRoutes.patch(
   authorize('admin'),
   reviewApplication,
 )
+workflowRoutes.post('/applications/:id/allocate-booth', authenticate, authorize('admin'), assignBoothToApplication)
 workflowRoutes.post(
   '/booth-reservations/reserve',
   authenticate,

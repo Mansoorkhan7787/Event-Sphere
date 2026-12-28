@@ -603,8 +603,19 @@
   margin: 24px auto 0;
   scroll-margin-top: 96px;
 }
+.application-booth-assignment {
+  margin-bottom: 20px;
+  padding: 24px;
+}
+.application-booth-assignment h2 { margin: 0; font-size: 18px; }
+.application-booth-assignment p { margin: 8px 0 16px; color: var(--text-muted); line-height: 1.5; }
+.application-booth-assignment form { display: flex; align-items: end; gap: 12px; margin-bottom: 16px; }
+.application-booth-assignment label { display: grid; gap: 7px; flex: 1; max-width: 420px; font-weight: 600; }
+.application-booth-assignment > a { font-size: 13px; font-weight: 600; }
 .floorplan-booth-form h2 { margin: 0 0 4px; }
 @media (max-width: 520px) {
+  .application-booth-assignment { padding: 18px; }
+  .application-booth-assignment form { align-items: stretch; flex-direction: column; }
   .floorplan-list__heading { flex-wrap: wrap; padding: 17px; }
   .floorplan-list__heading > div { flex: 1 1 calc(100% - 58px); }
   .floorplan-list__count { margin-left: 56px; }

@@ -7,7 +7,7 @@ import { env } from '../../config/env'
 import { toast } from 'sonner'
 import { apiClient } from '../../api/axiosClient'
 import { Button, EmptyState, PageHeader, StatusBadge } from '../../components/ui'
-import { applicationService, eventService, registrationService } from '../../services'
+import { applicationService, boothService, eventService, registrationService } from '../../services'
 
 const timeValue = (value) =>
   value ? new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''
@@ -104,12 +104,38 @@ export function ExpoManagementDetailPage() {
 export function ApplicationDetailPage({ exhibitorView = false }) {
   const { applicationId } = useParams()
   const [reason, setReason] = useState('')
+  const [selectedBooth, setSelectedBooth] = useState('')
   const client = useQueryClient()
   const query = useQuery({
     queryKey: ['application', applicationId],
     queryFn: () => applicationService.getById(applicationId),
   })
   const application = unwrap(query)
+  const canAssign = !exhibitorView && application?.status === 'approved' && Boolean(application?.expoId)
+  const booths = useQuery({
+    queryKey: ['booths', application?.expoId],
+    queryFn: () => boothService.getByEvent(application.expoId),
+    enabled: canAssign,
+  })
+  const boothAssignments = useQuery({
+    queryKey: ['application-booths', applicationId],
+    queryFn: async () => {
+      const params = { expoId: application.expoId, exhibitorId: application.exhibitorId, limit: 100 }
+      const responses = await Promise.all(['pending', 'confirmed'].map((status) => apiClient.get('/booth-reservations', { params: { ...params, status } })))
+      return responses.flatMap((response) => response.data).filter((item) => item.status === 'confirmed' || new Date(item.expiresAt) > new Date())
+    },
+    enabled: canAssign && Boolean(application.exhibitorId),
+  })
+  const assign = useMutation({
+    mutationFn: () => apiClient.post(`/applications/${applicationId}/allocate-booth`, { boothId: selectedBooth }),
+    onSuccess: () => {
+      setSelectedBooth('')
+      client.invalidateQueries({ queryKey: ['booths', application.expoId] })
+      client.invalidateQueries({ queryKey: ['application-booths', applicationId] })
+      toast.success('Booth allocated to exhibitor')
+    },
+    onError: (error) => { client.invalidateQueries({ queryKey: ['booths', application.expoId] }); client.invalidateQueries({ queryKey: ['application-booths', applicationId] }); toast.error(error.message) },
+  })
   const review = useMutation({
     mutationFn: (status) => applicationService.review(applicationId, status, status === 'rejected' ? reason : ''),
     onSuccess: () => {
@@ -152,6 +178,23 @@ export function ApplicationDetailPage({ exhibitorView = false }) {
           )
         }
       />
+      {canAssign && (
+        <section className="panel application-booth-assignment" aria-labelledby="assign-booth-heading">
+          <h2 id="assign-booth-heading">Booth allocation</h2>
+          <p>Choose an available booth for this approved exhibitor.</p>
+          {booths.isLoading || boothAssignments.isLoading ? <p role="status">Loading booth availability…</p> : booths.isError || boothAssignments.isError ? (
+            <div role="alert"><p>Unable to load booth availability.</p><Button variant="secondary" onClick={() => { booths.refetch(); boothAssignments.refetch() }}>Try again</Button></div>
+          ) : boothAssignments.data?.length ? (
+            <p>This exhibitor already has an active booth reservation. Review it on the floor plan before assigning another.</p>
+          ) : (booths.data?.data || []).filter((booth) => booth.status === 'available').length ? (
+            <form onSubmit={(event) => { event.preventDefault(); assign.mutate() }}>
+              <label><span>Available booth</span><select value={selectedBooth} onChange={(event) => setSelectedBooth(event.target.value)} required><option value="">Select a booth</option>{booths.data.data.filter((booth) => booth.status === 'available').map((booth) => <option key={booth.id} value={booth.id}>{booth.boothNumber} — {booth.category}</option>)}</select></label>
+              <Button type="submit" disabled={!selectedBooth} loading={assign.isPending}>Allocate booth</Button>
+            </form>
+          ) : <p>No booths are available. Add a booth on the floor plan first.</p>}
+          <Link to={`/admin/events/${application.expoId}/floor-plan`}>View floor plan</Link>
+        </section>
+      )}
       <section className="panel detail-sections">
         <div className="detail-section__heading">
           <h2>Company information</h2>

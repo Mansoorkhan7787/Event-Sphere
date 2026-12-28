@@ -172,6 +172,8 @@ suite('event participation workflow', () => {
       documents: [doc.body.data.id],
     })
     expect(application.status).toBe(201)
+    expect((await organizer.post(`/api/v1/applications/${application.body.data.id}/allocate-booth`).send({ boothId: new mongoose.Types.ObjectId().toString() })).body.code).toBe('APPLICATION_NOT_APPROVED')
+    expect((await exhibitor.post(`/api/v1/applications/${application.body.data.id}/allocate-booth`).send({ boothId: new mongoose.Types.ObjectId().toString() })).status).toBe(403)
     expect(
       (
         await organizer
@@ -203,6 +205,7 @@ suite('event participation workflow', () => {
     const secondPending = await exhibitor.post('/api/v1/booth-reservations/reserve').send({ expoId, boothId: secondBooth.body.data.id })
     expect(secondPending.status).toBe(409)
     expect(secondPending.body.code).toBe('EXHIBITOR_BOOTH_LIMIT')
+    expect((await organizer.post(`/api/v1/applications/${application.body.data.id}/allocate-booth`).send({ boothId: secondBooth.body.data.id })).body.code).toBe('EXHIBITOR_BOOTH_LIMIT')
     expect((await Booth.findById(secondBooth.body.data.id)).status).toBe('available')
     expect(
       (await organizer.patch(`/api/v1/booth-reservations/${reserve.body.data.id}/allocate`)).status,
@@ -249,6 +252,11 @@ suite('event participation workflow', () => {
     const simultaneous = await Promise.all([booth.body.data.id, secondBooth.body.data.id].map((boothId) => exhibitor.post('/api/v1/booth-reservations/reserve').send({ expoId, boothId })))
     expect(simultaneous.map((result) => result.status).sort()).toEqual([201, 409])
     expect((await exhibitor.patch(`/api/v1/booth-reservations/${simultaneous.find((result) => result.status === 201).body.data.id}/release`)).status).toBe(200)
+    const directAssignment = await organizer.post(`/api/v1/applications/${application.body.data.id}/allocate-booth`).send({ boothId: secondBooth.body.data.id })
+    expect(directAssignment.status).toBe(201)
+    expect(directAssignment.body.data.status).toBe('confirmed')
+    expect((await exhibitor.get('/api/v1/booths/mine')).body.data.some((item) => item.id === secondBooth.body.data.id)).toBe(true)
+    expect((await exhibitor.patch(`/api/v1/booth-reservations/${directAssignment.body.data.id}/release`)).status).toBe(200)
     expect((await exhibitor.get(`/api/v1/products/${product.body.data.id}`)).body.data.boothId).toBeUndefined()
     expect((await exhibitor.get(`/api/v1/staff/${staff.body.data.id}`)).body.data.boothId).toBeUndefined()
     expect((await exhibitor.delete(`/api/v1/products/${product.body.data.id}`)).status).toBe(200)

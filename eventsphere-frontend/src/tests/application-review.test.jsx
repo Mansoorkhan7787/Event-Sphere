@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApplicationDetailPage } from '../pages/dashboard/LiveManagementPages'
-import { applicationService } from '../services'
+import { applicationService, boothService } from '../services'
+import { apiClient } from '../api/axiosClient'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
@@ -32,5 +33,17 @@ describe('application decisions', () => {
     vi.spyOn(applicationService, 'getById').mockResolvedValue({ data: { id: 'app-1', expoId: 'expo-1', status: 'approved', companyDetails: { companyName: 'Demo' } } })
     renderApplication(true)
     expect(await screen.findByRole('link', { name: 'Choose a booth' })).toHaveAttribute('href', '/exhibitor/events/expo-1/booths')
+  })
+
+  it('lets an admin assign an available booth to an approved application', async () => {
+    vi.spyOn(applicationService, 'getById').mockResolvedValue({ data: { id: 'app-1', expoId: 'expo-1', exhibitorId: 'ex-1', status: 'approved', companyDetails: { companyName: 'Demo' } } })
+    vi.spyOn(boothService, 'getByEvent').mockResolvedValue({ data: [{ id: 'booth-1', boothNumber: 'A1', category: 'Standard', status: 'available' }] })
+    vi.spyOn(apiClient, 'get').mockResolvedValue({ data: [] })
+    const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ data: {} })
+    renderApplication()
+    const user = userEvent.setup()
+    await user.selectOptions(await screen.findByLabelText('Available booth'), 'booth-1')
+    await user.click(screen.getByRole('button', { name: 'Allocate booth' }))
+    expect(post).toHaveBeenCalledWith('/applications/app-1/allocate-booth', { boothId: 'booth-1' })
   })
 })
