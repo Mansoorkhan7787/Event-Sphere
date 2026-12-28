@@ -9,6 +9,12 @@ export const apiClient = axios.create({
 })
 
 let refreshRequest
+export function refreshSession() {
+  refreshRequest ||= apiClient.post('/auth/refresh').finally(() => {
+    refreshRequest = undefined
+  })
+  return refreshRequest
+}
 
 apiClient.interceptors.response.use(
   (response) => response.data,
@@ -22,10 +28,7 @@ apiClient.interceptors.response.use(
     ) {
       request._retried = true
       try {
-        refreshRequest ||= apiClient.post('/auth/refresh').finally(() => {
-          refreshRequest = undefined
-        })
-        await refreshRequest
+        await refreshSession()
         return apiClient(request)
       } catch {
         /* normalize the original authentication failure */
