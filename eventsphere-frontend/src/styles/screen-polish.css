@@ -733,3 +733,17 @@
   .session-card__date time + span { margin-top: 0; }
   .session-card__actions { justify-content: flex-start; }
 }
+.application-allocation { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 16px; padding: 22px; }
+.application-allocation h2 { margin: 0; font-size: 17px; }
+.application-allocation p { margin: 7px 0 0; color: var(--text-muted); line-height: 1.5; }
+.application-allocation strong { color: var(--text-soft); }
+.application-details__logo { display: flex; align-items: center; gap: 16px; margin-top: 20px; padding: 15px; border: 1px solid var(--border); border-radius: 10px; }
+.application-details__logo img, .application-logo-upload__body img, .application-logo-upload__placeholder { width: 76px; height: 76px; flex: 0 0 76px; border: 1px solid var(--border); border-radius: 10px; object-fit: contain; background: var(--surface); }
+.application-details__logo p { margin: 5px 0 0; color: var(--text-muted); font-size: 13px; }
+.application-logo-upload { display: grid; gap: 8px; margin: 16px 0; }
+.application-logo-upload__body { display: flex; align-items: center; gap: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; }
+.application-logo-upload__body > span:last-child { display: grid; gap: 8px; min-width: 0; }
+.application-logo-upload__body input { max-width: 100%; }
+.application-logo-upload__body small { color: var(--text-muted); }
+.application-logo-upload__placeholder { display: grid; place-items: center; color: var(--accent); }
+@media (max-width: 520px) { .application-logo-upload__body { align-items: flex-start; flex-direction: column; } }

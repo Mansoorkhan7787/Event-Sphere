@@ -5,6 +5,7 @@ import { createApp } from '../src/app.js'
 import { env } from '../src/config/env.js'
 import { User } from '../src/models/User.js'
 import { UploadedFile } from '../src/models/Technical.js'
+import { submitApplication } from '../src/controllers/workflowController.js'
 
 const app = createApp()
 const userId = '507f1f77bcf86cd799439011'
@@ -14,6 +15,18 @@ const auth = () => vi.spyOn(User, 'findById').mockResolvedValue({ _id: userId, r
 afterEach(() => vi.restoreAllMocks())
 
 describe('exhibitor uploads', () => {
+  it('rejects a logo that does not belong to the applicant', async () => {
+    vi.spyOn(UploadedFile, 'exists').mockResolvedValue(null)
+    const next = vi.fn()
+    await submitApplication({ auth: { userId }, body: { companyDetails: { companyName: 'Demo', logoUrl: `/api/v1/uploads/${fileId}` }, productsDescription: 'Services' } }, {}, next)
+    expect(next.mock.calls[0][0].statusCode).toBe(403)
+  })
+
+  it('blocks exhibitor booth selection and release', async () => {
+    auth()
+    expect((await request(app).post('/api/v1/booth-reservations/reserve').set('Authorization', `Bearer ${token}`).send({})).status).toBe(403)
+    expect((await request(app).patch(`/api/v1/booth-reservations/${fileId}/release`).set('Authorization', `Bearer ${token}`)).status).toBe(403)
+  })
   it.each([
     ['companyLogo', 'logo.png', 'image/png', Buffer.from('89504e470d0a1a0a0102', 'hex'), true],
     ['applicationDocument', 'application.pdf', 'application/pdf', Buffer.from('%PDF-1.7 test'), false],

@@ -45,6 +45,11 @@ export const submitApplication = asyncHandler(async (req, res) => {
     throw badRequest('Company name is required')
   if (typeof req.body.productsDescription !== 'string' || !req.body.productsDescription.trim())
     throw badRequest('Please describe your products or services')
+  if (req.body.companyDetails.logoUrl) {
+    const match = typeof req.body.companyDetails.logoUrl === 'string' && /^\/api\/v1\/uploads\/([a-f\d]{24})$/i.exec(req.body.companyDetails.logoUrl)
+    if (!match || !(await UploadedFile.exists({ _id: match[1], ownerId: req.auth.userId, category: 'companyLogo', isPublic: true })))
+      throw forbidden('Please upload your own valid company logo.')
+  }
   const profile = await profileFor(req.auth.userId)
   const expo = await Expo.findOne({ _id: req.body.expoId, status: { $in: ['published', 'ongoing'] } })
   if (!expo) throw notFound('Published expo')

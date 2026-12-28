@@ -22,13 +22,12 @@ it('shows separate empty states for booths and reservations', async () => {
   expect(screen.queryByRole('columnheader', { name: 'Booth' })).not.toBeInTheDocument()
 })
 
-it('explains the one-booth limit to an exhibitor with an active reservation', async () => {
+it('explains that booth assignment is handled by the organizer', async () => {
   vi.spyOn(boothService, 'getByEvent').mockResolvedValue({ data: [{ id: 'b1', boothNumber: 'A1', category: 'Technology', status: 'available', positionX: 1, positionY: 2, width: 80, height: 60 }] })
-  vi.spyOn(boothService, 'getMyForExpo').mockResolvedValue({ data: [{ id: 'b2', reservationStatus: 'pending' }] })
   renderPlan('exhibitor')
   await userEvent.click(await screen.findByRole('button', { name: 'Select' }))
-  expect(await screen.findByText(/already have a booth reservation/i)).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Reserve booth' })).toBeDisabled()
+  expect(await screen.findByText(/booths are assigned by the organizer/i)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Reserve booth' })).not.toBeInTheDocument()
 })
 
 it('shows booth details and retains the select action', async () => {

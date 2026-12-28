@@ -1,13 +1,14 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bookmark, Building2, CalendarDays, Check, Clock3, FileText, MapPin, Package, Users, XCircle } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { LiveFloorPlan, SessionEditor } from './LivePlanning'
 import { env } from '../../config/env'
 import { toast } from 'sonner'
 import { apiClient } from '../../api/axiosClient'
 import { Button, EmptyState, PageHeader, StatusBadge } from '../../components/ui'
 import { applicationService, boothService, eventService, registrationService } from '../../services'
+import { mediaUrl } from '../../utils/mediaUrl'
 
 const timeValue = (value) =>
   value ? new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''
@@ -111,6 +112,11 @@ export function ApplicationDetailPage({ exhibitorView = false }) {
     queryFn: () => applicationService.getById(applicationId),
   })
   const application = unwrap(query)
+  const myBooths = useQuery({
+    queryKey: ['my-booths', application?.expoId],
+    queryFn: () => boothService.getMyForExpo(application.expoId),
+    enabled: exhibitorView && application?.status === 'approved' && Boolean(application?.expoId),
+  })
   const canAssign = !exhibitorView && application?.status === 'approved' && Boolean(application?.expoId)
   const booths = useQuery({
     queryKey: ['booths', application?.expoId],
@@ -155,6 +161,7 @@ export function ApplicationDetailPage({ exhibitorView = false }) {
   if (!application)
     return <EmptyState title="Application not found" description="This record is unavailable." />
   const details = application.companyDetails || {}
+  const allocatedBooth = myBooths.data?.data?.find((item) => item.reservationStatus === 'confirmed' && item.status === 'allocated')
   return (
     <div className="dashboard-page application-detail-page">
       <Link className="back-link" to={exhibitorView ? '/exhibitor/applications' : application.expoId ? `/admin/applications?expoId=${encodeURIComponent(application.expoId)}` : '/admin/applications'}>← Back to applications</Link>
@@ -163,11 +170,7 @@ export function ApplicationDetailPage({ exhibitorView = false }) {
         title={details.companyName || 'Exhibitor application'}
         description={`Reference ${application.id}`}
         actions={
-          exhibitorView && application.status === 'approved' && application.expoId ? (
-            <Link className="button button--primary" to={`/exhibitor/events/${application.expoId}/booths`}>
-              Choose a booth
-            </Link>
-          ) : !exhibitorView && application.status === 'pending' && (
+          !exhibitorView && application.status === 'pending' && (
             <>
               <Button variant="secondary" disabled={review.isPending} onClick={() => review.mutate('rejected')}>
                 <XCircle size={16} /> Reject
@@ -179,6 +182,17 @@ export function ApplicationDetailPage({ exhibitorView = false }) {
           )
         }
       />
+      {exhibitorView && application.status === 'approved' && (
+        <section className="panel application-allocation" aria-labelledby="your-booth-heading">
+          <span className="application-details__icon"><MapPin size={20} aria-hidden="true" /></span>
+          <div>
+            <h2 id="your-booth-heading">Your booth</h2>
+            {myBooths.isLoading ? <p>Loading booth allocation…</p> : myBooths.isError ? (
+              <p role="alert">Unable to load your booth. <button type="button" onClick={() => myBooths.refetch()}>Try again</button></p>
+            ) : allocatedBooth ? <p>Booth <strong>{allocatedBooth.boothNumber}</strong>{allocatedBooth.category ? ` · ${allocatedBooth.category}` : ''}</p> : <p>The organizer has not assigned a booth yet.</p>}
+          </div>
+        </section>
+      )}
       {canAssign && (
         <section className="panel application-booth-assignment" aria-labelledby="assign-booth-heading">
           <h2 id="assign-booth-heading">Booth allocation</h2>
@@ -203,6 +217,7 @@ export function ApplicationDetailPage({ exhibitorView = false }) {
             <div><h2 id="company-info-heading">Company information</h2><p>Details supplied by the exhibitor.</p></div>
             <StatusBadge status={application.status} />
           </div>
+          {details.logoUrl && <div className="application-details__logo"><img src={mediaUrl(details.logoUrl)} alt={`${details.companyName || 'Company'} logo`} /><div><strong>Company logo</strong><p>Submitted with this application</p></div></div>}
           {!exhibitorView && application.expoId && (
             <Link className="application-details__expo-link" to={`/admin/events/${application.expoId}`}>View the expo and its floor plan →</Link>
           )}
@@ -247,10 +262,20 @@ export function ApplicationDetailPage({ exhibitorView = false }) {
 export function ExhibitorApplicationForm() {
   const { eventId } = useParams()
   const navigate = useNavigate()
+  const [logo, setLogo] = useState(null)
+  const [logoPreview, setLogoPreview] = useState('')
+  useEffect(() => () => { if (logoPreview) URL.revokeObjectURL(logoPreview) }, [logoPreview])
   const submit = useMutation({
     mutationFn: async (form) => {
       const formData = new FormData(form)
       const values = Object.fromEntries(formData)
+      const logoFile = logo
+      if (logoFile?.size && (!['image/png', 'image/jpeg', 'image/webp'].includes(logoFile.type) || !/\.(png|jpe?g|webp)$/i.test(logoFile.name)))
+        throw new Error('Company logo must be a PNG, JPG, JPEG or WebP image.')
+      if (logoFile?.size > 5 * 1024 * 1024) throw new Error('Company logo must be 5 MB or smaller.')
+      const files = formData.getAll('documents').filter((file) => file.size)
+      if (files.length > 10) throw new Error('Please select no more than 10 PDF documents.')
+      if (files.some((file) => file.type !== 'application/pdf' || !file.name.toLowerCase().endsWith('.pdf'))) throw new Error('Supporting documents must be PDF files.')
       const currentProfile = await apiClient.get('/profile/me')
       if (!currentProfile.data)
         await apiClient.put('/profile/me', {
@@ -259,9 +284,13 @@ export function ExhibitorApplicationForm() {
           contactEmail: values.contactEmail,
           website: values.website,
         })
-      const files = formData.getAll('documents').filter((file) => file.size)
-      if (files.length > 10) throw new Error('Please select no more than 10 PDF documents.')
-      if (files.some((file) => file.type !== 'application/pdf' || !file.name.toLowerCase().endsWith('.pdf'))) throw new Error('Supporting documents must be PDF files.')
+      let logoUrl = ''
+      if (logoFile?.size) {
+        const upload = new FormData()
+        upload.append('category', 'companyLogo')
+        upload.append('file', logoFile)
+        logoUrl = (await apiClient.post('/uploads', upload)).data.url
+      }
       const documents = []
       for (const file of files) {
         const data = new FormData()
@@ -277,6 +306,7 @@ export function ExhibitorApplicationForm() {
           industry: values.industry,
           website: values.website,
           contactEmail: values.contactEmail,
+          ...(logoUrl ? { logoUrl } : {}),
         },
         productsDescription: values.productsDescription,
         documents,
@@ -328,6 +358,13 @@ export function ExhibitorApplicationForm() {
                 <input name="contactEmail" type="email" required />
               </label>
             </div>
+            <label className="application-logo-upload">
+              <span>Company logo or image <small>(optional)</small></span>
+              <span className="application-logo-upload__body">
+                {logoPreview ? <img src={logoPreview} alt="Company logo preview" /> : <span className="application-logo-upload__placeholder"><Building2 size={24} aria-hidden="true" /></span>}
+                <span><input name="companyLogo" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" onChange={(event) => { const file = event.target.files?.[0] || null; setLogo(file); setLogoPreview(file ? URL.createObjectURL(file) : '') }} /><small>PNG, JPG, JPEG or WebP, up to 5 MB.</small></span>
+              </span>
+            </label>
             <label>
               <span>Products and participation</span>
               <textarea name="productsDescription" rows="6" required />

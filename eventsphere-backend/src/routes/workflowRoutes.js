@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { authenticate, authorize } from '../middleware/auth.js'
 import { downloadTicket } from '../controllers/ticketController.js'
+import { forbidden } from '../errors/AppError.js'
 import {
   allocateBooth,
   assignBoothToApplication,
@@ -13,7 +14,6 @@ import {
   registerForExpo,
   registerForSession,
   releaseBooth,
-  reserveBooth,
   reviewApplication,
   submitApplication,
   toggleBookmark,
@@ -35,7 +35,7 @@ workflowRoutes.post(
   '/booth-reservations/reserve',
   authenticate,
   authorize('exhibitor'),
-  reserveBooth,
+  (_req, _res, next) => next(forbidden('Booths are assigned by the organizer.')),
 )
 workflowRoutes.patch(
   '/booth-reservations/:id/allocate',
@@ -46,7 +46,7 @@ workflowRoutes.patch(
 workflowRoutes.patch(
   '/booth-reservations/:id/release',
   authenticate,
-  authorize('admin', 'exhibitor'),
+  authorize('admin'),
   releaseBooth,
 )
 workflowRoutes.post(

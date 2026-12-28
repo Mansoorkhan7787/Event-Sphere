@@ -135,14 +135,6 @@ function ResourcePageContents({ type, role = 'admin', selectedExpoId }) {
     },
     onError: (error) => toast.error(error.message),
   })
-  const release = useMutation({
-    mutationFn: (id) => apiClient.patch(`/booth-reservations/${id}/release`),
-    onSuccess: () => {
-      client.invalidateQueries({ queryKey: ['resources', 'myBooths'] }); client.invalidateQueries({ queryKey: ['my-allocated-booths'] })
-      toast.success('Booth released')
-    },
-    onError: (error) => toast.error(error.message),
-  })
   const rowLink = (row) =>
     type === 'events'
       ? `/admin/events/${row.id}`
@@ -267,17 +259,6 @@ function ResourcePageContents({ type, role = 'admin', selectedExpoId }) {
                       }}
                     >
                       Edit
-                    </Button>
-                  )}
-                  {type === 'myBooths' && row.reservationId && (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => {
-                        if (window.confirm('Release this booth?')) release.mutate(row.reservationId)
-                      }}
-                    >
-                      Release
                     </Button>
                   )}
                   {rowLink(row) && (

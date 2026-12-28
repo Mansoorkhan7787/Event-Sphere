@@ -29,18 +29,22 @@ describe('application decisions', () => {
     expect(review).toHaveBeenCalledWith('app-1', 'rejected', 'Missing details')
   })
 
-  it('offers booth selection only after approval', async () => {
+  it('shows the booth assigned by the organizer without offering booth selection', async () => {
     vi.spyOn(applicationService, 'getById').mockResolvedValue({ data: { id: 'app-1', expoId: 'expo-1', status: 'approved', companyDetails: { companyName: 'Demo' } } })
+    vi.spyOn(boothService, 'getMyForExpo').mockResolvedValue({ data: [{ boothNumber: 'A1', status: 'allocated', reservationStatus: 'confirmed', category: 'Standard' }] })
     renderApplication(true)
-    expect(await screen.findByRole('link', { name: 'Choose a booth' })).toHaveAttribute('href', '/exhibitor/events/expo-1/booths')
+    expect(await screen.findByText('A1')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Choose a booth' })).not.toBeInTheDocument()
   })
 
   it('shows company details, products and supporting documents in separate sections', async () => {
-    vi.spyOn(applicationService, 'getById').mockResolvedValue({ data: { id: 'app-1', expoId: 'expo-1', status: 'approved', companyDetails: { companyName: 'Demo Company', industry: 'Education', website: 'https://example.test', contactEmail: 'demo@example.test' }, productsDescription: 'Learning tools', documents: ['document-1'] } })
+    vi.spyOn(applicationService, 'getById').mockResolvedValue({ data: { id: 'app-1', expoId: 'expo-1', status: 'approved', companyDetails: { companyName: 'Demo Company', industry: 'Education', website: 'https://example.test', contactEmail: 'demo@example.test', logoUrl: '/api/v1/uploads/507f1f77bcf86cd799439012' }, productsDescription: 'Learning tools', documents: ['document-1'] } })
+    vi.spyOn(boothService, 'getMyForExpo').mockResolvedValue({ data: [] })
     renderApplication(true)
     expect(await screen.findByRole('heading', { name: 'Company information' })).toBeInTheDocument()
     expect(screen.getByText('demo@example.test')).toBeInTheDocument()
     expect(screen.getByText('Learning tools')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Demo Company logo' })).toHaveAttribute('src', expect.stringContaining('/api/v1/uploads/507f1f77bcf86cd799439012'))
     expect(screen.getByRole('link', { name: 'Open document 1' })).toHaveAttribute('href', expect.stringContaining('/uploads/document-1'))
   })
 
