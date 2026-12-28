@@ -55,6 +55,11 @@ describe('expo creation', () => {
       }),
     )
   })
+  it('offers public visibility without a manual status selector', () => {
+    renderForm()
+    expect(screen.getByRole('checkbox', { name: 'Make this expo visible to visitors' })).not.toBeChecked()
+    expect(screen.queryByLabelText('Status')).not.toBeInTheDocument()
+  })
   it('explains invalid date ranges without submitting', async () => {
     const create = vi.spyOn(eventService, 'create')
     const user = userEvent.setup()

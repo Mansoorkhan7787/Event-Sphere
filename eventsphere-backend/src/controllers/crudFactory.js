@@ -11,6 +11,7 @@ import { Product } from '../models/Product.js'
 import { Expo } from '../models/Expo.js'
 import { ExhibitorProfile } from '../models/ExhibitorProfile.js'
 import { resourceSearch } from '../utils/resourceSearch.js'
+import { scheduledExpoStatus } from '../services/expoStatusService.js'
 
 const publicProfile = (item, req, Model) => {
   if (
@@ -147,6 +148,8 @@ export const crudController = (
     if (Model.modelName === 'Expo') req.body.organizerId = req.auth.userId
     await validateParentExpo(Model, req.body)
     await validateTiming(Model, req.body)
+    if (Model.modelName === 'Expo' && req.body.startDate && req.body.endDate && req.body.status && !['draft', 'cancelled'].includes(req.body.status))
+      req.body.status = scheduledExpoStatus(req.body)
     const data = await Model.create(req.body)
     req.app.get('io')?.emit('resource:changed', {
       resource: Model.modelName,
@@ -159,6 +162,13 @@ export const crudController = (
   update: asyncHandler(async (req, res) => {
     await validateParentExpo(Model, req.body)
     await validateTiming(Model, req.body, req.params.id)
+    if (Model.modelName === 'Expo') {
+      const existing = await Model.findById(req.params.id)
+      if (!existing) throw notFound(name)
+      const status = req.body.status ?? existing.status
+      if (!['draft', 'cancelled'].includes(status))
+        req.body.status = scheduledExpoStatus({ ...existing.toObject(), ...req.body })
+    }
     const data = await Model.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
       runValidators: true,

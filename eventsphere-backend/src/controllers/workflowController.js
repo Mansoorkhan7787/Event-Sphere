@@ -45,7 +45,7 @@ export const submitApplication = asyncHandler(async (req, res) => {
   if (typeof req.body.productsDescription !== 'string' || !req.body.productsDescription.trim())
     throw badRequest('Please describe your products or services')
   const profile = await profileFor(req.auth.userId)
-  const expo = await Expo.findOne({ _id: req.body.expoId, status: 'published' })
+  const expo = await Expo.findOne({ _id: req.body.expoId, status: { $in: ['published', 'ongoing'] } })
   if (!expo) throw notFound('Published expo')
   if (expo.applicationDeadline && expo.applicationDeadline < new Date())
     throw conflict('The application deadline has passed', 'APPLICATION_CLOSED')
@@ -260,7 +260,7 @@ export const registerForExpo = asyncHandler(async (req, res) => {
   const expo = await Expo.findOneAndUpdate(
     {
       _id: req.params.expoId,
-      status: 'published',
+      status: { $in: ['published', 'ongoing'] },
       endDate: { $gte: historyCutoff() },
       $expr: { $lt: ['$registrationCount', '$maxAttendees'] },
       $or: [{ registrationDeadline: null }, { registrationDeadline: { $gte: new Date() } }],

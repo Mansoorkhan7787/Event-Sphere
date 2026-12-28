@@ -97,6 +97,8 @@ export function ExpoFormPage({ edit = false }) {
       slug,
       maxAttendees: Number(values.maxAttendees),
     }
+    delete payload.publishExpo
+    if (event?.status !== 'cancelled') payload.status = values.publishExpo ? 'published' : 'draft'
     // An empty HTML date field cannot be cast as a MongoDB date.
     payload.applicationDeadline = values.applicationDeadline || null
     payload.registrationDeadline = values.registrationDeadline || null
@@ -238,7 +240,7 @@ export function ExpoFormPage({ edit = false }) {
               <span>03</span>
               <div>
                 <h2>Participation</h2>
-                <p>Set capacity, optional deadlines and visibility.</p>
+                <p>Set capacity, optional deadlines and public visibility.</p>
               </div>
             </div>
             <div className="expo-editor__fields">
@@ -253,17 +255,16 @@ export function ExpoFormPage({ edit = false }) {
                     defaultValue={event?.maxAttendees || 1000}
                   />
                 </label>
-                <label>
-                  <span>Status</span>
-                  <select name="status" defaultValue={event?.status || 'draft'}>
-                    <option value="draft">Draft — visible to organizers</option>
-                    <option value="published">Published — visible to visitors</option>
-                    <option value="ongoing">Ongoing</option>
-                    <option value="completed">Completed</option>
-                    <option value="cancelled">Cancelled</option>
-                  </select>
-                </label>
               </div>
+              {event?.status === 'cancelled' ? (
+                <p>This expo is cancelled.</p>
+              ) : (
+                <label className="checkbox-label">
+                  <input name="publishExpo" type="checkbox" defaultChecked={edit && event?.status !== 'draft'} />
+                  <span>Make this expo visible to visitors</span>
+                </label>
+              )}
+              <p>Published expo status updates automatically from its dates and times.</p>
               <div className="field-row">
                 <label>
                   <span>Registration deadline</span>
@@ -316,7 +317,7 @@ export function ExpoFormPage({ edit = false }) {
             </li>
             <li>
               <strong>Publish your expo</strong>
-              <p>When ready, edit the expo and select Published.</p>
+              <p>When ready, make the expo visible to visitors. Its status updates automatically.</p>
             </li>
           </ol>
           <p className="expo-editor__note">Fields marked * are required.</p>
