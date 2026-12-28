@@ -598,6 +598,9 @@
   flex-direction: column;
   justify-content: center;
 }
+.analytics-definition + .analytics-definition {
+  margin-top: 20px;
+}
 .analytics-definition > svg {
   width: 28px;
   height: 28px;
