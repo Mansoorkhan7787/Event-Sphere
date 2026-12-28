@@ -79,6 +79,8 @@ export const submitApplication = asyncHandler(async (req, res) => {
       title: 'New exhibitor application',
       message: 'An exhibitor has submitted an application for review.',
       type: 'applicationSubmitted',
+      relatedEntityId: application._id,
+      relatedEntityType: 'ExhibitorApplication',
     })
   } catch (error) {
     req.log?.error({ err: error }, 'Administrator notification could not be saved')

@@ -15,6 +15,16 @@ const token = jwt.sign({ role: 'attendee', sid: 'test-session' }, env.jwtSecret,
 afterEach(() => vi.restoreAllMocks())
 
 describe('admin account listing', () => {
+  it('filters by the account referenced by a notification', async () => {
+    vi.spyOn(User, 'findById').mockResolvedValue({ role: 'admin', isActive: true })
+    const chain = { select: vi.fn().mockReturnThis(), sort: vi.fn().mockReturnThis(), skip: vi.fn().mockReturnThis(), limit: vi.fn().mockResolvedValue([]) }
+    const find = vi.spyOn(User, 'find').mockReturnValue(chain)
+    vi.spyOn(User, 'countDocuments').mockResolvedValue(0)
+    const accountId = '507f1f77bcf86cd799439012'
+    const response = await request(app).get(`/api/v1/users?role=exhibitor&accountId=${accountId}`).set('Authorization', `Bearer ${token}`)
+    expect(response.status).toBe(200)
+    expect(find).toHaveBeenCalledWith({ role: 'exhibitor', _id: accountId })
+  })
   it('returns role-filtered account data and totals to admin', async () => {
     vi.spyOn(User, 'findById').mockResolvedValue({
       _id: '507f1f77bcf86cd799439011',

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell, CheckCheck, MessageSquare, Send } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { apiClient } from '../../api/axiosClient'
 import { Button, EmptyState, PageHeader } from '../../components/ui'
 import { useAppStore } from '../../stores/useAppStore'
@@ -180,8 +180,25 @@ export function MessagesPage() {
   )
 }
 
+function adminNotificationTarget(item) {
+  const id = item.relatedEntityId && encodeURIComponent(String(item.relatedEntityId))
+  if (item.type === 'applicationSubmitted' || item.relatedEntityType === 'ExhibitorApplication')
+    return { to: id ? `/admin/applications/${id}` : '/admin/applications' }
+  if (item.type === 'accountRegistered') {
+    const role = item.relatedEntityType === 'ExhibitorAccount' ? 'exhibitors'
+      : item.relatedEntityType === 'AttendeeAccount' ? 'attendees'
+        : /exhibitor/i.test(item.message || '') ? 'exhibitors'
+          : /attendee/i.test(item.message || '') ? 'attendees' : null
+    return role ? { to: `/admin/${role}${id ? `?accountId=${id}` : ''}` } : null
+  }
+  if (item.type === 'message' || item.relatedEntityType === 'Conversation')
+    return { to: '/admin/messages', state: id ? { conversationId: item.relatedEntityId } : undefined }
+  return null
+}
+
 export function NotificationsPage() {
   const client = useQueryClient()
+  const location = useLocation()
   const [filter, setFilter] = useState('all')
   const [page, setPage] = useState(1)
   const query = useQuery({
@@ -234,23 +251,19 @@ export function NotificationsPage() {
           </button>
         </aside>
         <main>
-          {notifications.map((item) => (
+          {notifications.map((item) => {
+            const target = location.pathname.startsWith('/admin/') ? adminNotificationTarget(item) : null
+            const content = <><div className="notification-icon"><Bell /></div><div><strong>{item.title}</strong><p>{item.message}</p><small>{new Date(item.createdAt).toLocaleString()}</small>{target && <span className="notification-open__hint">View details →</span>}</div></>
+            return (
             <article key={item.id} className={item.isRead ? '' : 'is-unread'}>
-              <div className="notification-icon">
-                <Bell />
-              </div>
-              <div>
-                <strong>{item.title}</strong>
-                <p>{item.message}</p>
-                <small>{new Date(item.createdAt).toLocaleString()}</small>
+              {target ? <Link className="notification-open" to={target.to} state={target.state} onClick={() => { if (!item.isRead) read.mutate(item.id) }}>{content}</Link> : <div className="notification-open">{content}</div>}
                 {!item.isRead && (
                   <Button size="sm" variant="ghost" onClick={() => read.mutate(item.id)}>
                     Mark read
                   </Button>
                 )}
-              </div>
             </article>
-          ))}
+          )})}
           {query.isError ? (
             <EmptyState title="Unable to load notifications" description={query.error.message} />
           ) : query.isLoading ? (

@@ -38,6 +38,8 @@ export const register = asyncHandler(async (request, response) => {
       title: 'New account registered',
       message: `A new ${result.user.role} account has registered.`,
       type: 'accountRegistered',
+      relatedEntityId: result.user._id,
+      relatedEntityType: result.user.role === 'exhibitor' ? 'ExhibitorAccount' : 'AttendeeAccount',
     })
   } catch (error) {
     request.log?.error({ err: error }, 'Administrator notification could not be saved')

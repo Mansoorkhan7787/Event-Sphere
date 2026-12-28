@@ -13,6 +13,10 @@ export const listUsers = asyncHandler(async (req, res) => {
   const page = Math.max(parseInt(req.query.page, 10) || 1, 1)
   const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 100)
   const filter = { role }
+  if (req.query.accountId) {
+    if (!mongoose.isValidObjectId(req.query.accountId)) throw badRequest('Invalid account identifier')
+    filter._id = req.query.accountId
+  }
   if (typeof req.query.search === 'string' && req.query.search.trim()) {
     const term = escapedSearch(req.query.search)
     filter.$or = ['fullName', 'email'].map((field) => ({

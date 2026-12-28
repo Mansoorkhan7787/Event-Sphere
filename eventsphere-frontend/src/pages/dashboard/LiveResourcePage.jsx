@@ -52,10 +52,11 @@ const statusOptions = {
 export function ResourcePage(props) {
   const [searchParams] = useSearchParams()
   const selectedExpoId = props.type === 'applications' ? searchParams.get('expoId') : null
-  return <ResourcePageContents key={`${props.type}:${selectedExpoId || ''}`} {...props} selectedExpoId={selectedExpoId} />
+  const accountId = ['attendees', 'exhibitors'].includes(props.type) ? searchParams.get('accountId') : null
+  return <ResourcePageContents key={`${props.type}:${selectedExpoId || ''}:${accountId || ''}`} {...props} selectedExpoId={selectedExpoId} accountId={accountId} />
 }
 
-function ResourcePageContents({ type, role = 'admin', selectedExpoId }) {
+function ResourcePageContents({ type, role = 'admin', selectedExpoId, accountId }) {
   const { eventId } = useParams()
   const client = useQueryClient()
   const [query, setQuery] = useState('')
@@ -81,7 +82,7 @@ function ResourcePageContents({ type, role = 'admin', selectedExpoId }) {
     enabled: Boolean(selectedExpoId),
   })
   const resourceQuery = useQuery({
-    queryKey: ['resources', type, page, eventId, selectedExpoId, search, status],
+    queryKey: ['resources', type, page, eventId, selectedExpoId, accountId, search, status],
     queryFn: () =>
       resourceService.list(type, {
         limit: 100,
@@ -90,6 +91,7 @@ function ResourcePageContents({ type, role = 'admin', selectedExpoId }) {
         status,
         ...(type === 'booths' && eventId ? { expoId: eventId } : {}),
         ...(selectedExpoId ? { expoId: selectedExpoId } : {}),
+        ...(accountId ? { accountId } : {}),
       }),
   })
   const rows = (resourceQuery.data?.data || []).map((item) => resourceRow(type, item))
@@ -194,6 +196,7 @@ function ResourcePageContents({ type, role = 'admin', selectedExpoId }) {
         }
       />
       {selectedExpoId && <p><Link className="back-link" to={`/admin/events/${encodeURIComponent(selectedExpoId)}`}>← Back to expo</Link></p>}
+      {accountId && <p><Link className="back-link" to={`/admin/${type}`}>← View all {title.toLowerCase()}</Link></p>}
       <section className="resource-panel">
         <div className="resource-toolbar">
           <SearchField
