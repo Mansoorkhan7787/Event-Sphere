@@ -15,6 +15,7 @@ import { resourceSearch } from '../utils/resourceSearch.js'
 import { scheduledExpoStatus } from '../services/expoStatusService.js'
 import { scheduledSessionStatus } from '../services/sessionStatusService.js'
 import { withVenueScheduleLock } from '../services/expoVenueSchedule.js'
+import { assertNoSessionOverlap, withSessionScheduleLock } from '../services/sessionSchedule.js'
 import { historyCutoff } from '../utils/eventDates.js'
 
 const publicProfile = (item, req, Model) => {
@@ -233,7 +234,12 @@ export const crudController = (
       req.body.status = scheduledExpoStatus(req.body)
     const data = Model.modelName === 'Expo'
       ? await withVenueScheduleLock(req.body, () => Model.create(req.body))
-      : await Model.create(req.body)
+      : Model.modelName === 'Session'
+        ? await withSessionScheduleLock(req.body.expoId, async () => {
+            await assertNoSessionOverlap(req.body)
+            return Model.create(req.body)
+          })
+        : await Model.create(req.body)
     req.app.get('io')?.emit('resource:changed', {
       resource: Model.modelName,
       id: data.id,
@@ -256,12 +262,6 @@ export const crudController = (
     await validateParentExpo(Model, req.body)
     await validateExpoCover(Model, req.body, req.auth.userId)
     await validateTiming(Model, req.body, req.params.id)
-    if (Model.modelName === 'Session') {
-      const existing = await Model.findById(req.params.id)
-      if (!existing) throw notFound(name)
-      const status = req.body.status === 'cancelled' ? 'cancelled' : existing.status === 'cancelled' ? 'cancelled' : 'scheduled'
-      req.body.status = scheduledSessionStatus({ ...existing.toObject(), ...req.body, status })
-    }
     let expoForSchedule
     if (Model.modelName === 'Expo') {
       const existing = await Model.findById(req.params.id)
@@ -280,7 +280,24 @@ export const crudController = (
         expoForSchedule = { ...existing.toObject(), ...req.body }
     }
     const performUpdate = () => Model.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true })
-    const data = expoForSchedule ? await withVenueScheduleLock(expoForSchedule, performUpdate, req.params.id) : await performUpdate()
+    let data
+    if (Model.modelName === 'Session') {
+      const initial = await Model.findById(req.params.id)
+      if (!initial) throw notFound(name)
+      data = await withSessionScheduleLock(initial.expoId, async () => {
+        const existing = await Model.findById(req.params.id)
+        if (!existing) throw notFound(name)
+        await validateTiming(Model, req.body, req.params.id)
+        const status = req.body.status === 'cancelled' || existing.status === 'cancelled' ? 'cancelled' : 'scheduled'
+        const candidate = { ...existing.toObject(), ...req.body, status }
+        req.body.status = scheduledSessionStatus(candidate)
+        const timingChanged = ['startTime', 'endTime'].some((field) => req.body[field] !== undefined && new Date(req.body[field]).getTime() !== new Date(existing[field]).getTime())
+        if (timingChanged) await assertNoSessionOverlap({ ...candidate, status: req.body.status }, req.params.id)
+        return performUpdate()
+      })
+    } else {
+      data = expoForSchedule ? await withVenueScheduleLock(expoForSchedule, performUpdate, req.params.id) : await performUpdate()
+    }
     if (!data) throw notFound(name)
     req.app.get('io')?.emit('resource:changed', {
       resource: Model.modelName,
