@@ -30,12 +30,12 @@ async function completeForm(user, password = 'ValidPass123') {
 }
 
 describe('live registration', () => {
-  it('requires at least three words in the full name', async () => {
+  it('requires at least three characters in the full name', async () => {
     const user = userEvent.setup()
     renderRegistration()
-    await user.type(screen.getByLabelText('Full name'), 'First Last')
+    await user.type(screen.getByLabelText('Full name'), 'Al')
     await user.click(screen.getByRole('button', { name: 'Create account' }))
-    expect(await screen.findByText('Enter at least 3 words.')).toBeInTheDocument()
+    expect(await screen.findByText('Enter at least 3 characters.')).toBeInTheDocument()
   })
   it('shows and hides each password independently without losing its value', async () => {
     const user = userEvent.setup()

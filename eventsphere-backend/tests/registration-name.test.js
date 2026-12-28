@@ -11,11 +11,12 @@ const registration = {
 describe('registration full name validation', () => {
   it.each([
     ['', false],
-    ['First Last', false],
+    ['Al', false],
+    ['Ali', true],
+    ['First Last', true],
     ['  First   Middle Last  ', true],
-    [Array(30).fill('Name').join(' '), false],
-    [Array(30).fill('A').join(' '), true],
-    [Array(31).fill('A').join(' '), false],
+    ['A'.repeat(30), true],
+    ['A'.repeat(31), false],
   ])('validates %s', (fullName, valid) => {
     expect(registerSchema.safeParse({ ...registration, fullName }).success).toBe(valid)
   })

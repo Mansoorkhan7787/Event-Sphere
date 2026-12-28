@@ -10,9 +10,7 @@ const password = z
   .regex(/\d/, 'Password must contain a number')
 
 export const registerSchema = z.object({
-  fullName: z.string().trim().max(120, 'Use no more than 120 characters.')
-    .refine((name) => name.split(/\s+/).filter(Boolean).length >= 3, 'Enter at least 3 words.')
-    .refine((name) => name.split(/\s+/).filter(Boolean).length <= 30, 'Use no more than 30 words.'),
+  fullName: z.string().trim().min(3, 'Enter at least 3 characters.').max(30, 'Use no more than 30 characters.'),
   email,
   password,
   role: z.enum(['exhibitor', 'attendee']),
