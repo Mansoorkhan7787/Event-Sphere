@@ -8,9 +8,9 @@ import { boothService } from '../services'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
-function renderPlan() {
+function renderPlan(mode = 'admin') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/expos/1']}><Routes><Route path="/expos/:eventId" element={<LiveFloorPlan mode="admin" />} /></Routes></MemoryRouter></QueryClientProvider>)
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/expos/1']}><Routes><Route path="/expos/:eventId" element={<LiveFloorPlan mode={mode} />} /></Routes></MemoryRouter></QueryClientProvider>)
 }
 
 it('shows separate empty states for booths and reservations', async () => {
@@ -20,6 +20,15 @@ it('shows separate empty states for booths and reservations', async () => {
   expect(await screen.findByText('No booths added yet')).toBeInTheDocument()
   expect(await screen.findByText('No pending reservations')).toBeInTheDocument()
   expect(screen.queryByRole('columnheader', { name: 'Booth' })).not.toBeInTheDocument()
+})
+
+it('explains the one-booth limit to an exhibitor with an active reservation', async () => {
+  vi.spyOn(boothService, 'getByEvent').mockResolvedValue({ data: [{ id: 'b1', boothNumber: 'A1', category: 'Technology', status: 'available', positionX: 1, positionY: 2, width: 80, height: 60 }] })
+  vi.spyOn(boothService, 'getMyForExpo').mockResolvedValue({ data: [{ id: 'b2', reservationStatus: 'pending' }] })
+  renderPlan('exhibitor')
+  await userEvent.click(await screen.findByRole('button', { name: 'Select' }))
+  expect(await screen.findByText(/already have a booth reservation/i)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Reserve booth' })).toBeDisabled()
 })
 
 it('shows booth details and retains the select action', async () => {

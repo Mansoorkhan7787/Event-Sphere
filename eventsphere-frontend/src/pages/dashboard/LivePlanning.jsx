@@ -258,9 +258,15 @@ export function LiveFloorPlan({ mode }) {
     queryFn: () => boothService.getPendingReservations(eventId),
     enabled: mode === 'admin',
   })
+  const myBooths = useQuery({
+    queryKey: ['my-booths', eventId],
+    queryFn: () => boothService.getMyForExpo(eventId),
+    enabled: mode === 'exhibitor',
+  })
   const refresh = () => {
     client.invalidateQueries({ queryKey: ['booths', eventId] })
     client.invalidateQueries({ queryKey: ['reservations', eventId] })
+    client.invalidateQueries({ queryKey: ['my-booths', eventId] })
   }
   const save = useMutation({
     mutationFn: (form) => {
@@ -475,7 +481,10 @@ export function LiveFloorPlan({ mode }) {
             {selected.description || selected.category} · {selected.status}
           </p>
           {mode === 'exhibitor' && selected.status === 'available' && (
-            <Button onClick={() => reserve.mutate(selected.id)}>Reserve booth</Button>
+            <>
+              {myBooths.data?.data?.length > 0 && <p>You already have a booth reservation for this expo. Release it before reserving another.</p>}
+              <Button disabled={myBooths.isLoading || myBooths.data?.data?.length > 0} loading={reserve.isPending} onClick={() => reserve.mutate(selected.id)}>Reserve booth</Button>
+            </>
           )}
         </section>
       )}

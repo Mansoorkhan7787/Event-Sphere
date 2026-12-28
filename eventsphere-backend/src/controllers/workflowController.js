@@ -20,6 +20,7 @@ import { asyncHandler } from '../utils/asyncHandler.js'
 import { notifyAdministrators } from '../services/realtimeNotificationService.js'
 import { historyCutoff } from '../utils/eventDates.js'
 import { resourceSearch } from '../utils/resourceSearch.js'
+import { withBoothReservationLock } from '../services/boothReservationLock.js'
 
 async function profileFor(userId) {
   const profile = await ExhibitorProfile.findOne({ userId })
@@ -128,26 +129,34 @@ export const reserveBooth = asyncHandler(async (req, res) => {
     status: 'approved',
   })
   if (!application) throw forbidden('An approved application is required')
-  const booth = await Booth.findOneAndUpdate(
-    { _id: req.body.boothId, expoId: req.body.expoId, status: 'available' },
-    { $set: { status: 'reserved' }, $inc: { version: 1 } },
-    { new: true },
-  )
-  if (!booth) throw conflict('This booth is no longer available', 'BOOTH_UNAVAILABLE')
-  try {
-    const reservation = await BoothReservation.create({
-      boothId: booth._id,
-      expoId: booth.expoId,
-      exhibitorId: profile._id,
-      applicationId: application._id,
-      expiresAt: new Date(Date.now() + env.reservationTtlMinutes * 60000),
+  const { booth, reservation } = await withBoothReservationLock(req.body.expoId, profile._id, async () => {
+    const existing = await BoothReservation.exists({
+      expoId: req.body.expoId, exhibitorId: profile._id,
+      $or: [{ status: 'confirmed' }, { status: 'pending', expiresAt: { $gt: new Date() } }],
     })
-    req.app.get('io')?.emit('resource:changed', { resource: 'Booth', expoId: booth.expoId })
-    sendSuccess(res, { statusCode: 201, data: reservation })
-  } catch (error) {
-    await Booth.updateOne({ _id: booth._id, status: 'reserved' }, { $set: { status: 'available' } })
-    throw error
-  }
+    if (existing) throw conflict('You already have a booth reservation for this expo. Release it before reserving another booth.', 'EXHIBITOR_BOOTH_LIMIT')
+    const booth = await Booth.findOneAndUpdate(
+      { _id: req.body.boothId, expoId: req.body.expoId, status: 'available' },
+      { $set: { status: 'reserved' }, $inc: { version: 1 } },
+      { new: true },
+    )
+    if (!booth) throw conflict('This booth is no longer available', 'BOOTH_UNAVAILABLE')
+    try {
+      const reservation = await BoothReservation.create({
+        boothId: booth._id,
+        expoId: booth.expoId,
+        exhibitorId: profile._id,
+        applicationId: application._id,
+        expiresAt: new Date(Date.now() + env.reservationTtlMinutes * 60000),
+      })
+      return { booth, reservation }
+    } catch (error) {
+      await Booth.updateOne({ _id: booth._id, status: 'reserved' }, { $set: { status: 'available' } })
+      throw error
+    }
+  })
+  req.app.get('io')?.emit('resource:changed', { resource: 'Booth', expoId: booth.expoId })
+  sendSuccess(res, { statusCode: 201, data: reservation })
 })
 export const myBooths = asyncHandler(async (req, res) => {
   const page = Math.max(parseInt(req.query.page, 10) || 1, 1)
@@ -158,6 +167,8 @@ export const myBooths = asyncHandler(async (req, res) => {
   const statuses = ['pending', 'confirmed']
   const filter = {
     exhibitorId: profile._id,
+    ...(req.query.expoId ? { expoId: req.query.expoId } : {}),
+    $or: [{ status: 'confirmed' }, { status: 'pending', expiresAt: { $gt: new Date() } }],
     status: {
       $in: statuses.includes(req.query.status)
         ? [req.query.status]
