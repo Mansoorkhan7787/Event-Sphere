@@ -89,7 +89,7 @@ export function ExpoManagementDetailPage() {
             <small>Manage sessions</small>
           </span>
         </Link>
-        <Link to="/admin/applications">
+        <Link to={`/admin/applications?expoId=${encodeURIComponent(event.id)}`}>
           <Check />
           <span>
             <strong>Applications</strong>

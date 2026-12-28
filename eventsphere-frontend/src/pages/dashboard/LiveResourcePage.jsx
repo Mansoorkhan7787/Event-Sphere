@@ -11,7 +11,7 @@ import {
   Users,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
   Button,
@@ -23,7 +23,7 @@ import {
 } from '../../components/ui'
 import { apiClient } from '../../api/axiosClient'
 import { resourceRow, resourceService } from '../../services/resourceService'
-import { boothService } from '../../services'
+import { boothService, eventService } from '../../services'
 const config = {
   events: ['Expo management', 'Expos', 'expo', CalendarDays, '/admin/events/create'],
   applications: ['Exhibitor pipeline', 'Applications', 'application', FilePlus2],
@@ -50,10 +50,12 @@ const statusOptions = {
 }
 
 export function ResourcePage(props) {
-  return <ResourcePageContents key={props.type} {...props} />
+  const [searchParams] = useSearchParams()
+  const selectedExpoId = props.type === 'applications' ? searchParams.get('expoId') : null
+  return <ResourcePageContents key={`${props.type}:${selectedExpoId || ''}`} {...props} selectedExpoId={selectedExpoId} />
 }
 
-function ResourcePageContents({ type, role = 'admin' }) {
+function ResourcePageContents({ type, role = 'admin', selectedExpoId }) {
   const { eventId } = useParams()
   const client = useQueryClient()
   const [query, setQuery] = useState('')
@@ -73,8 +75,13 @@ function ResourcePageContents({ type, role = 'admin' }) {
     queryFn: () => boothService.getMyAllocated(),
     enabled: role === 'exhibitor' && ['products', 'staff'].includes(type),
   })
+  const expoQuery = useQuery({
+    queryKey: ['event', selectedExpoId],
+    queryFn: () => eventService.getById(selectedExpoId),
+    enabled: Boolean(selectedExpoId),
+  })
   const resourceQuery = useQuery({
-    queryKey: ['resources', type, page, eventId, search, status],
+    queryKey: ['resources', type, page, eventId, selectedExpoId, search, status],
     queryFn: () =>
       resourceService.list(type, {
         limit: 100,
@@ -82,6 +89,7 @@ function ResourcePageContents({ type, role = 'admin' }) {
         search,
         status,
         ...(type === 'booths' && eventId ? { expoId: eventId } : {}),
+        ...(selectedExpoId ? { expoId: selectedExpoId } : {}),
       }),
   })
   const rows = (resourceQuery.data?.data || []).map((item) => resourceRow(type, item))
@@ -170,7 +178,9 @@ function ResourcePageContents({ type, role = 'admin' }) {
         eyebrow={eyebrow}
         title={title}
         description={
-          ['attendees', 'exhibitors'].includes(type)
+          selectedExpoId
+            ? `Applications for ${expoQuery.data?.data?.title || 'the selected expo'}.`
+            : ['attendees', 'exhibitors'].includes(type)
             ? 'Registered user accounts, including users who have not joined an expo yet.'
             : 'Browse and manage your records.'
         }
@@ -191,6 +201,7 @@ function ResourcePageContents({ type, role = 'admin' }) {
           ) : null
         }
       />
+      {selectedExpoId && <p><Link className="back-link" to={`/admin/events/${encodeURIComponent(selectedExpoId)}`}>← Back to expo</Link></p>}
       <section className="resource-panel">
         <div className="resource-toolbar">
           <SearchField
