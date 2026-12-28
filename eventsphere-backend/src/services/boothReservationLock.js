@@ -3,7 +3,7 @@ import { BoothReservation } from '../models/BoothReservation.js'
 import { conflict } from '../errors/AppError.js'
 
 // Serialize one exhibitor's reservations within an expo across API instances.
-export async function withBoothReservationLock(expoId, exhibitorId, action) {
+export async function withBoothReservationLock(expoId, exhibitorId, action, busyMessage = 'Your booth reservation is being processed. Please try again.') {
   const locks = BoothReservation.db.collection('boothReservationLocks')
   const key = `${String(expoId).toLowerCase()}:${String(exhibitorId).toLowerCase()}`
   const token = randomUUID()
@@ -22,7 +22,7 @@ export async function withBoothReservationLock(expoId, exhibitorId, action) {
     }
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
-  if (!acquired) throw conflict('Your booth reservation is being processed. Please try again.', 'BOOTH_RESERVATION_BUSY')
+  if (!acquired) throw conflict(busyMessage, 'BOOTH_RESERVATION_BUSY')
   try { return await action() }
   finally { await locks.deleteOne({ _id: key, token }).catch(() => {}) }
 }

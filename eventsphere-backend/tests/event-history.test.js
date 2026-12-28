@@ -10,6 +10,7 @@ import { ExhibitorApplication } from '../src/models/ExhibitorApplication.js'
 import { ExhibitorProfile } from '../src/models/ExhibitorProfile.js'
 import { historyCutoff } from '../src/utils/eventDates.js'
 
+vi.mock('../src/services/boothReservationLock.js', () => ({ withBoothReservationLock: (_expo, _user, action) => action() }))
 const app = createApp()
 const userId = '507f1f77bcf86cd799439011'
 const token = jwt.sign({ role: 'attendee', sid: 'test-session' }, env.jwtSecret, {
@@ -69,6 +70,7 @@ describe('event history', () => {
   })
   it('does not register attendees for an event after its final date', async () => {
     vi.spyOn(User, 'findById').mockResolvedValue({ _id: userId, role: 'attendee', isActive: true })
+    vi.spyOn(EventRegistration, 'exists').mockResolvedValue(null)
     const find = vi.spyOn(Expo, 'findOneAndUpdate').mockResolvedValue(null)
     const response = await request(app)
       .post('/api/v1/registrations/events/507f1f77bcf86cd799439012')

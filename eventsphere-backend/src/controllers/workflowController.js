@@ -51,6 +51,9 @@ export const submitApplication = asyncHandler(async (req, res) => {
       throw forbidden('Please upload your own valid company logo.')
   }
   const profile = await profileFor(req.auth.userId)
+  return withBoothReservationLock(req.body.expoId, `application:${profile._id}`, async () => {
+  if (await ExhibitorApplication.exists({ expoId: req.body.expoId, exhibitorId: profile._id }))
+    throw conflict('You have already applied for this expo.', 'APPLICATION_ALREADY_EXISTS')
   const expo = await Expo.findOne({ _id: req.body.expoId, status: { $in: ['published', 'ongoing'] } })
   if (!expo) throw notFound('Published expo')
   if (expo.applicationDeadline && expo.applicationDeadline < historyCutoff())
@@ -86,6 +89,7 @@ export const submitApplication = asyncHandler(async (req, res) => {
     req.log?.error({ err: error }, 'Administrator notification could not be saved')
   }
   sendSuccess(res, { statusCode: 201, data: application })
+  }, 'Your registration is being processed. Please try again.')
 })
 export const reviewApplication = asyncHandler(async (req, res) => {
   if (!['approved', 'rejected'].includes(req.body.status))
@@ -315,6 +319,9 @@ export const releaseBooth = asyncHandler(async (req, res) => {
   sendSuccess(res, { data: reservation })
 })
 export const registerForExpo = asyncHandler(async (req, res) => {
+  return withBoothReservationLock(req.params.expoId, `attendee:${req.auth.userId}`, async () => {
+  if (await EventRegistration.exists({ expoId: req.params.expoId, attendeeId: req.auth.userId }))
+    throw conflict('You have already registered for this expo.', 'REGISTRATION_ALREADY_EXISTS')
   const expo = await Expo.findOneAndUpdate(
     {
       _id: req.params.expoId,
@@ -354,6 +361,7 @@ export const registerForExpo = asyncHandler(async (req, res) => {
     )
     throw error
   }
+  }, 'Your registration is being processed. Please try again.')
 })
 export const cancelExpoRegistration = asyncHandler(async (req, res) => {
   const registration = await EventRegistration.findOneAndUpdate(

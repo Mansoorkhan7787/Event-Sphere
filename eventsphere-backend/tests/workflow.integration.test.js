@@ -152,7 +152,8 @@ suite('event participation workflow', () => {
     expect(concurrent.map((result) => result.status).sort()).toEqual([201, 409])
     await organizer.delete(`/api/v1/events/${concurrent.find((result) => result.status === 201).body.data.id}`)
     expect((await organizer.get(`/api/v1/events/${tempId}`)).status).toBe(404)
-    expect((await attendee.post(`/api/v1/registrations/events/${expoId}`)).status).toBe(201)
+    const competingRegistrations = await Promise.all([1, 2].map(() => attendee.post(`/api/v1/registrations/events/${expoId}`)))
+    expect(competingRegistrations.map((response) => response.status).sort()).toEqual([201, 409])
     expect((await attendee.post(`/api/v1/registrations/events/${expoId}`)).status).toBe(409)
     expect((await organizer.delete(`/api/v1/events/${expoId}`)).status).toBe(409)
     expect((await attendee.get(`/api/v1/analytics/expos/${expoId}/summary`)).status).toBe(403)
@@ -180,6 +181,7 @@ suite('event participation workflow', () => {
       documents: [doc.body.data.id],
     })
     expect(application.status).toBe(201)
+    expect((await exhibitor.post('/api/v1/applications/submit').send({ expoId, companyDetails: { companyName: 'Test Company' }, productsDescription: 'Services', documents: [] })).status).toBe(409)
     expect((await organizer.post(`/api/v1/applications/${application.body.data.id}/allocate-booth`).send({ boothId: new mongoose.Types.ObjectId().toString() })).body.code).toBe('APPLICATION_NOT_APPROVED')
     expect((await exhibitor.post(`/api/v1/applications/${application.body.data.id}/allocate-booth`).send({ boothId: new mongoose.Types.ObjectId().toString() })).status).toBe(403)
     expect(

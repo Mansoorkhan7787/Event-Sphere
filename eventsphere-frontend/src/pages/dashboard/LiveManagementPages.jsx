@@ -9,6 +9,7 @@ import { apiClient } from '../../api/axiosClient'
 import { Button, EmptyState, PageHeader, StatusBadge } from '../../components/ui'
 import { applicationService, boothService, eventService, registrationService } from '../../services'
 import { mediaUrl } from '../../utils/mediaUrl'
+import { useAppStore } from '../../stores/useAppStore'
 
 const timeValue = (value) =>
   value ? new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''
@@ -262,6 +263,12 @@ export function ApplicationDetailPage({ exhibitorView = false }) {
 export function ExhibitorApplicationForm() {
   const { eventId } = useParams()
   const navigate = useNavigate()
+  const userId = useAppStore((state) => state.currentUser?.id)
+  const existing = useQuery({
+    queryKey: ['expo-application-check', userId, eventId],
+    queryFn: () => apiClient.get('/applications', { params: { expoId: eventId, limit: 1 } }),
+    refetchOnMount: 'always',
+  })
   const [logo, setLogo] = useState(null)
   const [logoPreview, setLogoPreview] = useState('')
   useEffect(() => () => { if (logoPreview) URL.revokeObjectURL(logoPreview) }, [logoPreview])
@@ -316,8 +323,11 @@ export function ExhibitorApplicationForm() {
       toast.success('Application submitted')
       navigate('/exhibitor/applications')
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => { toast.error(error.message); existing.refetch() },
   })
+  if (existing.isLoading || existing.isFetching) return <div className="route-loader" role="status">Checking your application…</div>
+  if (existing.isError) return <EmptyState title="Unable to check your application" description="Please try again before applying." action={<Button onClick={() => existing.refetch()}>Try again</Button>} />
+  if (existing.data?.data?.length) return <EmptyState title="Application already submitted" description="You have already applied for this expo. You can review the application and its status." action={<Link className="button button--primary" to={`/exhibitor/applications/${existing.data.data[0].id}`}>View application</Link>} />
   return (
     <div className="dashboard-page">
       <PageHeader
@@ -388,6 +398,12 @@ export function ExhibitorApplicationForm() {
 export function EventRegistrationPage() {
   const { eventId } = useParams()
   const navigate = useNavigate()
+  const userId = useAppStore((state) => state.currentUser?.id)
+  const existing = useQuery({
+    queryKey: ['expo-registration-check', userId, eventId],
+    queryFn: () => apiClient.get('/registrations/events', { params: { expoId: eventId, limit: 1 } }),
+    refetchOnMount: 'always',
+  })
   const eventQuery = useQuery({
     queryKey: ['event', eventId],
     queryFn: () => eventService.getById(eventId),
@@ -398,9 +414,12 @@ export function EventRegistrationPage() {
       toast.success('Registration confirmed')
       navigate('/attendee/registrations')
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => { toast.error(error.message); existing.refetch() },
   })
   const event = unwrap(eventQuery)
+  if (existing.isLoading || existing.isFetching) return <div className="route-loader" role="status">Checking your registration…</div>
+  if (existing.isError) return <EmptyState title="Unable to check your registration" description="Please try again before registering." action={<Button onClick={() => existing.refetch()}>Try again</Button>} />
+  if (existing.data?.data?.length) return <EmptyState title="Already registered" description="You have already registered for this expo. View your registration and ticket details." action={<Link className="button button--primary" to="/attendee/registrations">View my registrations</Link>} />
   return (
     <div className="dashboard-page">
       <PageHeader
