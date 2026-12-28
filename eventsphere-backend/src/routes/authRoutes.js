@@ -9,7 +9,7 @@ import {
   register,
 } from '../controllers/authController.js'
 import { authenticate } from '../middleware/auth.js'
-import { authRateLimit, passwordResetRateLimit } from '../middleware/rateLimits.js'
+import { passwordResetRateLimit } from '../middleware/rateLimits.js'
 import { validate } from '../middleware/validate.js'
 import {
   forgotPasswordSchema,
@@ -20,9 +20,9 @@ import {
 } from '../validations/auth.js'
 
 export const authRouter = Router()
-authRouter.post('/register', authRateLimit, validate({ body: registerSchema }), register)
-authRouter.post('/login', authRateLimit, validate({ body: loginSchema }), login)
-authRouter.post('/refresh', authRateLimit, validate({ body: refreshSchema }), refresh)
+authRouter.post('/register', validate({ body: registerSchema }), register)
+authRouter.post('/login', validate({ body: loginSchema }), login)
+authRouter.post('/refresh', validate({ body: refreshSchema }), refresh)
 authRouter.post('/logout', authenticate, logout)
 authRouter.get('/me', authenticate, me)
 authRouter.post(
