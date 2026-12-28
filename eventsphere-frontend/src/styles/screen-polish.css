@@ -544,6 +544,67 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.floorplan-list {
+  min-width: 0;
+  margin-top: 20px;
+  overflow: hidden;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+}
+.floorplan-list__heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 22px;
+  border-bottom: 1px solid var(--border);
+}
+.floorplan-list__heading > div { min-width: 0; flex: 1; }
+.floorplan-list__heading h2 { margin: 0; font-size: 17px; line-height: 1.35; }
+.floorplan-list__heading p, .floorplan-list__empty p, .floorplan-reservation p {
+  margin: 5px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.floorplan-list__icon {
+  display: grid;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 12px;
+  background: #d2f7fb;
+  color: #087b98;
+}
+.floorplan-list__count {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.floorplan-list__empty { padding: 26px 22px; color: var(--text-muted); font-size: 13px; }
+.floorplan-list__empty strong { color: var(--text); font-size: 14px; }
+.floorplan-list__empty .button { margin-top: 12px; }
+.floorplan-list__table { overflow-x: auto; border: 0; border-radius: 0; }
+.floorplan-list__table table { width: 100%; min-width: 580px; }
+.floorplan-list__select { border: 0; background: transparent; color: #087b98; cursor: pointer; font-weight: 700; }
+.floorplan-list__select:focus-visible { outline: 2px solid #087b98; outline-offset: 4px; }
+.floorplan-reservation { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 18px 22px; }
+.floorplan-reservation + .floorplan-reservation { border-top: 1px solid var(--border); }
+.floorplan-reservation > div { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  .floorplan-list__heading { flex-wrap: wrap; padding: 17px; }
+  .floorplan-list__heading > div { flex: 1 1 calc(100% - 58px); }
+  .floorplan-list__count { margin-left: 56px; }
+  .floorplan-list__empty, .floorplan-reservation { padding: 18px; }
+  .floorplan-reservation { align-items: flex-start; flex-direction: column; }
+}
 @media (max-width: 600px) {
   .support-queue .resource-list > article {
     grid-template-columns: 34px minmax(0, 1fr) auto;

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ClipboardCheck, LayoutGrid } from 'lucide-react'
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -339,7 +340,13 @@ export function LiveFloorPlan({ mode }) {
           ))}
         </div>
       </div>
-      <div className="table-wrap">
+      <section className="floorplan-list" aria-labelledby="floorplan-booths-heading">
+        <div className="floorplan-list__heading">
+          <span className="floorplan-list__icon"><LayoutGrid size={20} /></span>
+          <div><h2 id="floorplan-booths-heading">Booth directory</h2><p>Review booths and select one to see its details.</p></div>
+          {!query.isLoading && !query.isError && <span className="floorplan-list__count">{booths.length} {booths.length === 1 ? 'booth' : 'booths'}</span>}
+        </div>
+        {!query.isLoading && !query.isError && booths.length > 0 ? <div className="table-wrap floorplan-list__table">
         <table>
           <thead>
             <tr>
@@ -362,7 +369,7 @@ export function LiveFloorPlan({ mode }) {
                   {booth.positionX}, {booth.positionY}
                 </td>
                 <td>
-                  <button type="button" onClick={() => setSelected(booth)}>
+                  <button className="floorplan-list__select" type="button" onClick={() => setSelected(booth)}>
                     Select
                   </button>
                 </td>
@@ -370,7 +377,10 @@ export function LiveFloorPlan({ mode }) {
             ))}
           </tbody>
         </table>
-      </div>
+        </div> : !query.isLoading && !query.isError ? (
+          <div className="floorplan-list__empty"><strong>No booths added yet</strong><p>{mode === 'admin' ? 'Add a booth to start building your floor plan.' : 'Booths will appear here when the organizer adds them.'}</p></div>
+        ) : null}
+      </section>
       {selected && mode === 'admin' && (
         <form
           key={selected.id || 'new'}
@@ -461,12 +471,16 @@ export function LiveFloorPlan({ mode }) {
         </section>
       )}
       {mode === 'admin' && (
-        <section className="panel">
-          <h2>Pending reservations</h2>
+        <section className="floorplan-list" aria-labelledby="floorplan-reservations-heading">
+          <div className="floorplan-list__heading">
+            <span className="floorplan-list__icon"><ClipboardCheck size={20} /></span>
+            <div><h2 id="floorplan-reservations-heading">Pending reservations</h2><p>Review booth requests awaiting allocation.</p></div>
+            {!reservations.isLoading && !reservations.isError && <span className="floorplan-list__count">{reservations.data?.data?.length || 0} pending</span>}
+          </div>
           {reservations.data?.data?.map((item) => (
-            <p key={item.id}>
-              Booth {booths.find((booth) => booth.id === item.boothId)?.boothNumber || item.boothId}{' '}
-              · Exhibitor {item.exhibitorName || item.exhibitorId}{' '}
+            <div className="floorplan-reservation" key={item.id}>
+              <div><strong>Booth {booths.find((booth) => booth.id === item.boothId)?.boothNumber || item.boothId}</strong>
+              <p>Exhibitor: {item.exhibitorName || item.exhibitorId}</p></div>
               <Button
                 size="sm"
                 disabled={allocate.isPending}
@@ -474,14 +488,14 @@ export function LiveFloorPlan({ mode }) {
               >
                 Allocate
               </Button>
-            </p>
+            </div>
           ))}
-          {reservations.isLoading && <p role="status">Loading reservations…</p>}
+          {reservations.isLoading && <div className="floorplan-list__empty" role="status">Loading reservations…</div>}
           {reservations.isError && (
-            <p role="alert">Unable to load reservations. Please try again.</p>
+            <div className="floorplan-list__empty" role="alert"><p>Unable to load reservations. Please try again.</p><Button size="sm" variant="secondary" onClick={() => reservations.refetch()}>Try again</Button></div>
           )}
           {!reservations.isLoading && !reservations.isError && !reservations.data?.data?.length && (
-            <p>No pending reservations.</p>
+            <div className="floorplan-list__empty"><strong>No pending reservations</strong><p>New booth requests will appear here for review.</p></div>
           )}
         </section>
       )}

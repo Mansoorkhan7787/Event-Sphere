@@ -1,0 +1,32 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, expect, it, vi } from 'vitest'
+import { LiveFloorPlan } from '../pages/dashboard/LivePlanning'
+import { boothService } from '../services'
+
+afterEach(() => { cleanup(); vi.restoreAllMocks() })
+
+function renderPlan() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/expos/1']}><Routes><Route path="/expos/:eventId" element={<LiveFloorPlan mode="admin" />} /></Routes></MemoryRouter></QueryClientProvider>)
+}
+
+it('shows separate empty states for booths and reservations', async () => {
+  vi.spyOn(boothService, 'getByEvent').mockResolvedValue({ data: [] })
+  vi.spyOn(boothService, 'getPendingReservations').mockResolvedValue({ data: [] })
+  renderPlan()
+  expect(await screen.findByText('No booths added yet')).toBeInTheDocument()
+  expect(await screen.findByText('No pending reservations')).toBeInTheDocument()
+  expect(screen.queryByRole('columnheader', { name: 'Booth' })).not.toBeInTheDocument()
+})
+
+it('shows booth details and retains the select action', async () => {
+  vi.spyOn(boothService, 'getByEvent').mockResolvedValue({ data: [{ id: 'b1', boothNumber: 'A1', category: 'Technology', status: 'available', positionX: 1, positionY: 2, width: 80, height: 60 }] })
+  vi.spyOn(boothService, 'getPendingReservations').mockResolvedValue({ data: [] })
+  renderPlan()
+  expect(await screen.findByText('Technology')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Select' }))
+  expect(screen.getByRole('heading', { name: 'Edit booth' })).toBeInTheDocument()
+})
