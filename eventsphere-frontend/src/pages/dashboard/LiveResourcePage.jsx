@@ -282,14 +282,20 @@ function ResourcePageContents({ type, role = 'admin', selectedExpoId }) {
                       View
                     </Link>
                   )}
-                  {role !== 'attendee' && ['events', 'products', 'staff'].includes(type) && (
+                  {((role === 'admin' && ['attendees', 'exhibitors'].includes(type)) ||
+                    (role !== 'attendee' && ['events', 'products', 'staff'].includes(type))) && (
                     <button
                       className="icon-button icon-button--danger"
                       type="button"
                       onClick={() => {
-                        if (window.confirm(`Remove ${row.primary}?`)) remove.mutate(row.id)
+                        const isAccount = ['attendees', 'exhibitors'].includes(type)
+                        const message = isAccount
+                          ? `Delete ${row.primary}'s account (${row.secondary})? They will lose access and must register again. Existing expo records will remain.`
+                          : `Remove ${row.primary}?`
+                        if (window.confirm(message)) remove.mutate(row.id)
                       }}
-                      aria-label={`Remove ${row.primary}`}
+                      aria-label={`${['attendees', 'exhibitors'].includes(type) ? 'Delete account for' : 'Remove'} ${row.primary}`}
+                      disabled={remove.isPending}
                     >
                       <Trash2 size={17} />
                     </button>

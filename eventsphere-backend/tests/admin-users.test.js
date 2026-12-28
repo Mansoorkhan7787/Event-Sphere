@@ -59,3 +59,30 @@ describe('admin account listing', () => {
     expect(response.status).toBe(401)
   })
 })
+
+describe('admin account deletion', () => {
+  const accountId = '507f1f77bcf86cd799439012'
+
+  it('allows an admin to delete only an attendee or exhibitor account', async () => {
+    vi.spyOn(User, 'findById').mockResolvedValue({ role: 'admin', isActive: true })
+    const remove = vi.spyOn(User, 'findOneAndDelete').mockResolvedValue({ _id: accountId })
+    const response = await request(app).delete(`/api/v1/users/${accountId}`).set('Authorization', `Bearer ${token}`)
+    expect(response.status).toBe(200)
+    expect(remove).toHaveBeenCalledWith({ _id: accountId, role: { $in: ['attendee', 'exhibitor'] } })
+  })
+
+  it('does not allow an attendee to delete an account', async () => {
+    vi.spyOn(User, 'findById').mockResolvedValue({ role: 'attendee', isActive: true })
+    const remove = vi.spyOn(User, 'findOneAndDelete')
+    const response = await request(app).delete(`/api/v1/users/${accountId}`).set('Authorization', `Bearer ${token}`)
+    expect(response.status).toBe(403)
+    expect(remove).not.toHaveBeenCalled()
+  })
+
+  it('returns not found for an admin or missing account', async () => {
+    vi.spyOn(User, 'findById').mockResolvedValue({ role: 'admin', isActive: true })
+    vi.spyOn(User, 'findOneAndDelete').mockResolvedValue(null)
+    const response = await request(app).delete(`/api/v1/users/${accountId}`).set('Authorization', `Bearer ${token}`)
+    expect(response.status).toBe(404)
+  })
+})

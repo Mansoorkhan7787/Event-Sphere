@@ -9,13 +9,14 @@ import { env } from './config/env.js'
 import { logger } from './config/logger.js'
 import { startMaintenanceJobs } from './jobs/maintenance.js'
 import { Conversation } from './models/Messaging.js'
+import { User } from './models/User.js'
 
 const app = createApp()
 const server = http.createServer(app)
 const io = new Server(server, { cors: { origin: env.frontendUrl, credentials: true } })
 app.set('io', io)
 
-io.use((socket, next) => {
+io.use(async (socket, next) => {
   try {
     const cookieToken = socket.handshake.headers.cookie
       ?.split(';')
@@ -28,6 +29,8 @@ io.use((socket, next) => {
       issuer: 'eventsphere-api',
       audience: 'eventsphere-web',
     })
+    if (!(await User.exists({ _id: socket.auth.sub, isActive: true })))
+      return next(new Error('This account is unavailable'))
     next()
   } catch {
     next(new Error('Invalid session'))

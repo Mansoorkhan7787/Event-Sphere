@@ -1,7 +1,8 @@
 import bcrypt from 'bcryptjs'
+import mongoose from 'mongoose'
 import { User } from '../models/User.js'
 import { AuthSession, UploadedFile } from '../models/Technical.js'
-import { badRequest, unauthorized } from '../errors/AppError.js'
+import { badRequest, notFound, unauthorized } from '../errors/AppError.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { sendSuccess, toPublicId } from '../utils/apiResponse.js'
 import { escapedSearch } from '../utils/resourceSearch.js'
@@ -29,6 +30,17 @@ export const listUsers = asyncHandler(async (req, res) => {
     User.countDocuments(filter),
   ])
   sendSuccess(res, { data, pagination: { page, limit, total, pages: Math.ceil(total / limit) } })
+})
+
+export const deleteUser = asyncHandler(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw badRequest('Invalid account identifier')
+  const user = await User.findOneAndDelete({
+    _id: req.params.id,
+    role: { $in: ['attendee', 'exhibitor'] },
+  })
+  if (!user) throw notFound('Account')
+  req.app.get('io')?.in(`user:${user._id}`).disconnectSockets(true)
+  sendSuccess(res, { message: 'Account deleted successfully' })
 })
 
 export const updateMe = asyncHandler(async (req, res) => {
