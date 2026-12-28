@@ -13,7 +13,7 @@ const localDate = (value) => {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 }
 
-export function SessionEditor({ admin }) {
+export function SessionEditor({ admin, exhibitor = false }) {
   const { eventId } = useParams()
   const client = useQueryClient()
   const [editing, setEditing] = useState(null)
@@ -224,15 +224,15 @@ export function SessionEditor({ admin }) {
           </div>
         </form>
       )}
-      <div className="session-list">
+      <div className="dashboard-session-list">
           {query.data?.data?.map((session) => (
             <article className="session-card" key={session.id}>
               <div className="session-card__date">
                 <CalendarDays size={19} aria-hidden="true" />
                 <span>Starts</span>
-                <time dateTime={session.startTime}>{new Date(session.startTime).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
+                <time dateTime={session.startTime}>{new Date(session.startTime).toLocaleDateString(undefined, { dateStyle: 'medium' })}<br />{new Date(session.startTime).toLocaleTimeString(undefined, { timeStyle: 'short' })}</time>
                 <span>Ends</span>
-                <time dateTime={session.endTime}>{new Date(session.endTime).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
+                <time dateTime={session.endTime}>{new Date(session.endTime).toLocaleDateString(undefined, { dateStyle: 'medium' })}<br />{new Date(session.endTime).toLocaleTimeString(undefined, { timeStyle: 'short' })}</time>
               </div>
               <div className="session-card__content">
                 <div className="session-card__badges"><StatusBadge status={session.status} /><span className="session-card__type">{session.sessionType?.replace(/([a-z])([A-Z])/g, '$1 $2')}</span></div>
@@ -267,11 +267,11 @@ export function SessionEditor({ admin }) {
                     Delete
                   </Button>
                 </div>
-              ) : (
+              ) : !exhibitor ? (
                 <a className="button button--secondary" href={`/attendee/sessions/${session.id}`}>
                   View
                 </a>
-              )}
+              ) : null}
             </article>
           ))}
       </div>

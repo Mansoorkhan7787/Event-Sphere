@@ -437,8 +437,8 @@ export function FloorPlanPage({ mode }) {
   return <LiveFloorPlan mode={mode} />
 }
 
-export function SchedulePage({ admin = false }) {
-  return <SessionEditor admin={admin} />
+export function SchedulePage({ admin = false, exhibitor = false }) {
+  return <SessionEditor admin={admin} exhibitor={exhibitor} />
 }
 
 export function SessionDetailPage() {

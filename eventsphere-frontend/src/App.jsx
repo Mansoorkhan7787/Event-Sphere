@@ -154,6 +154,7 @@ export default function App() {
             <Route path="exhibitor/dashboard" element={<DashboardHome role="exhibitor" />} />
             <Route path="exhibitor/events" element={<EventsPage portal />} />
             <Route path="exhibitor/events/:eventId/apply" element={<ExhibitorApplicationForm />} />
+            <Route path="exhibitor/events/:eventId/schedule" element={<SchedulePage exhibitor />} />
             <Route
               path="exhibitor/applications"
               element={<ResourcePage type="applicationsMine" role="exhibitor" />}

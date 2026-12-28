@@ -140,7 +140,7 @@ export function EventDetailPage() {
                 <span className="eyebrow">Programme highlights</span>
                 <h2>Sessions and workshops</h2>
               </div>
-              <Link className="text-link" to={`/attendee/events/${event.id}/schedule`}>
+              <Link className="text-link" to={`/${currentUser?.role === 'admin' ? 'admin' : currentUser?.role === 'exhibitor' ? 'exhibitor' : 'attendee'}/events/${event.id}/schedule`}>
                 Full schedule
               </Link>
             </div>
@@ -156,7 +156,7 @@ export function EventDetailPage() {
               )}
               {sessions.slice(0, 3).map((session) => (
                 <article key={session.id}>
-                  <time className="mono">{session.time}</time>
+                  <time className="mono" dateTime={session.startTime}>{session.startTime ? new Date(session.startTime).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : session.time}</time>
                   <div>
                     <StatusBadge status={session.type === 'Workshop' ? 'reserved' : 'published'}>
                       {session.type}
