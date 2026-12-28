@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { useThemeEffect } from './hooks/useThemeEffect'
 import { MotionProvider } from './components/motion/MotionSystem'
+import { RouteScrollManager } from './components/RouteScrollManager'
 import { env } from './config/env'
 import { AuthLayout } from './layouts/AuthLayout'
 import { DashboardLayout } from './layouts/DashboardLayout'
@@ -98,6 +99,7 @@ export default function App() {
   }, [currentUserId])
   return (
     <MotionProvider>
+      <RouteScrollManager />
       <Suspense
         fallback={
           <div className="route-loader">
