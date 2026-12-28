@@ -169,7 +169,7 @@ export function ApplicationDetailPage({ exhibitorView = false }) {
       <PageHeader
         eyebrow="Application detail"
         title={details.companyName || 'Exhibitor application'}
-        description={`Reference ${application.id}`}
+        description={application.expoTitle ? `Expo: ${application.expoTitle}` : 'Expo unavailable'}
         actions={
           !exhibitorView && application.status === 'pending' && (
             <>

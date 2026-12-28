@@ -233,7 +233,7 @@ function ResourcePageContents({ type, role = 'admin', selectedExpoId, accountId 
             action={<Button onClick={() => resourceQuery.refetch()}>Try again</Button>}
           />
         ) : filtered.length ? (
-          <div className={`resource-list${type === 'registrations' ? ' resource-list--registrations' : ''}`}>
+          <div className={`resource-list${['registrations', 'applicationsMine'].includes(type) ? ' resource-list--registrations' : ''}`}>
             {filtered.map((row) => (
               <article key={row.id}>
                 <span className="avatar avatar--square">
@@ -246,9 +246,9 @@ function ResourcePageContents({ type, role = 'admin', selectedExpoId, accountId 
                     <small className="resource-list__exhibitor">Exhibitor: {row.exhibitorName}</small>
                   )}
                 </div>
-                {type !== 'registrations' && <span className="resource-list__context">{row.meta}</span>}
+                {!['registrations', 'applicationsMine'].includes(type) && <span className="resource-list__context">{row.meta}</span>}
                 <StatusBadge status={row.status} />
-                {type !== 'registrations' && <span className="mono resource-list__id">{row.id}</span>}
+                {!['registrations', 'applicationsMine'].includes(type) && <span className="mono resource-list__id">{row.id}</span>}
                 <div className="resource-list__actions">
                   {type === 'registrations' && ['confirmed', 'attended'].includes(row.status) && (
                     <Button size="sm" variant="secondary" disabled={Boolean(downloadingTicket)} onClick={() => downloadTicket(row)}>

@@ -63,8 +63,8 @@ export const resourceRow = (type, item) => {
     return {
       id,
       primary: item.companyDetails?.companyName || 'Exhibitor application',
-      secondary: [item.expoTitle, item.productsDescription].filter(Boolean).join(' · '),
-      meta: item.expoId,
+      secondary: item.expoTitle ? `Expo: ${item.expoTitle}` : 'Expo unavailable',
+      meta: '',
       status: item.status,
     }
   if (type === 'products')

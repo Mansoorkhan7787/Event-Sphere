@@ -178,7 +178,7 @@ export const crudController = (
       const names = new Map(expos.map((expo) => [String(expo._id), expo.title]))
       records = data.map((item) => ({ ...item.toJSON(), expoTitle: names.get(String(item.expoId)) || 'Expo unavailable' }))
     }
-    if (Model.modelName === 'ExhibitorApplication' && req.auth?.role === 'admin' && data.length) {
+    if (Model.modelName === 'ExhibitorApplication' && data.length) {
       const expos = await Expo.find({ _id: { $in: data.map((item) => item.expoId) } }).select('title')
       const names = new Map(expos.map((expo) => [String(expo._id), expo.title]))
       records = records.map((item) => ({
@@ -216,6 +216,10 @@ export const crudController = (
   get: asyncHandler(async (req, res) => {
     const data = await Model.findOne({ _id: req.params.id, ...req.resourceFilter })
     if (!data) throw notFound(name)
+    if (['ExhibitorApplication', 'EventRegistration'].includes(Model.modelName)) {
+      const expo = await Expo.findById(data.expoId).select('title')
+      return sendSuccess(res, { data: { ...data.toJSON(), expoTitle: expo?.title || 'Expo unavailable' } })
+    }
     sendSuccess(res, { data: Model.modelName === 'Session'
       ? { ...data.toJSON(), status: scheduledSessionStatus(data) }
       : publicProfile(data, req, Model) })
