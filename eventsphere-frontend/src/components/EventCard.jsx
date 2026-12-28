@@ -1,12 +1,32 @@
 import { CalendarDays, MapPin } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Modal, StatusBadge } from './ui'
 import { mediaUrl } from '../utils/mediaUrl'
 
 export function EventCard({ event, compact = false }) {
   const [showDescription, setShowDescription] = useState(false)
+  const [descriptionTruncated, setDescriptionTruncated] = useState(false)
+  const descriptionRef = useRef(null)
+  useEffect(() => {
+    const element = descriptionRef.current
+    if (!element) return undefined
+    let active = true
+    const measure = () => {
+      if (active) setDescriptionTruncated(element.scrollHeight > element.clientHeight + 1)
+    }
+    measure()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    observer?.observe(element)
+    window.addEventListener('resize', measure)
+    document.fonts?.ready?.then(measure)
+    return () => {
+      active = false
+      observer?.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [event.description])
   return (
     <article
       className={`event-card ${compact ? 'event-card--compact' : ''}`}
@@ -29,8 +49,8 @@ export function EventCard({ event, compact = false }) {
           {event.date}
         </p>
         <h3>{event.title}</h3>
-        <p className="event-card__description">{event.description}</p>
-        {event.description && <button type="button" className="event-card__show-more" aria-label={`Show more about ${event.title}`} onClick={() => setShowDescription(true)}>Show more</button>}
+        <p ref={descriptionRef} className="event-card__description">{event.description}</p>
+        {descriptionTruncated && <button type="button" className="event-card__show-more" aria-label={`Show more about ${event.title}`} onClick={() => setShowDescription(true)}>Show more</button>}
         <div className="event-card__meta">
           <span>
             <MapPin size={15} />
