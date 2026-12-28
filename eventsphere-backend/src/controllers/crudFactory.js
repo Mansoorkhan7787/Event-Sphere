@@ -154,6 +154,8 @@ export const crudController = (
   }),
   create: asyncHandler(async (req, res) => {
     if (Model.modelName === 'Expo') req.body.organizerId = req.auth.userId
+    if (Model.modelName === 'Booth' && (req.body.allocatedExhibitorId !== undefined || (req.body.status && !['available', 'unavailable'].includes(req.body.status))))
+      throw badRequest('Booth allocation must be managed through the reservation workflow.')
     await validateParentExpo(Model, req.body)
     await validateTiming(Model, req.body)
     if (Model.modelName === 'Expo' && req.body.startDate && req.body.endDate && req.body.status && !['draft', 'cancelled'].includes(req.body.status))
@@ -170,6 +172,16 @@ export const crudController = (
     sendSuccess(res, { statusCode: 201, message: `${name} created`, data })
   }),
   update: asyncHandler(async (req, res) => {
+    if (Model.modelName === 'Booth') {
+      const allowed = new Set(['expoId', 'hallId', 'boothNumber', 'category', 'positionX', 'positionY', 'width', 'height', 'rotation', 'description'])
+      if (Object.keys(req.body).some((key) => !allowed.has(key)))
+        throw badRequest('Booth allocation and status must be managed through the reservation workflow.')
+      if (req.body.expoId !== undefined) {
+        const existingBooth = await Booth.findById(req.params.id).select('expoId')
+        if (!existingBooth) throw notFound(name)
+        if (String(existingBooth.expoId) !== String(req.body.expoId)) throw badRequest('A booth cannot be moved to another expo.')
+      }
+    }
     await validateParentExpo(Model, req.body)
     await validateTiming(Model, req.body, req.params.id)
     let expoForSchedule
@@ -231,7 +243,11 @@ export const crudController = (
           'SESSION_HAS_RELATED_RECORDS',
         )
     }
-    const data = await Model.findByIdAndDelete(req.params.id)
+    const data = Model.modelName === 'Booth'
+      ? await Model.findOneAndDelete({ _id: req.params.id, status: { $in: ['available', 'unavailable'] } })
+      : await Model.findByIdAndDelete(req.params.id)
+    if (!data && Model.modelName === 'Booth' && await Model.exists({ _id: req.params.id }))
+      throw conflict('Release the booth reservation before deleting the booth.', 'BOOTH_HAS_RESERVATION')
     if (!data) throw notFound(name)
     req.app.get('io')?.emit('resource:changed', {
       resource: Model.modelName,
