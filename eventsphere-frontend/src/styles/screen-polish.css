@@ -756,6 +756,22 @@
 .application-logo-upload__body { display: flex; align-items: center; gap: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; }
 .application-logo-upload__body > span:last-child { display: grid; gap: 8px; min-width: 0; }
 .application-logo-upload__body input { max-width: 100%; }
+.exhibitor-application-form input[type="file"] {
+  height: auto;
+  min-height: 46px;
+  padding: 7px 10px;
+  line-height: 1.4;
+}
+.exhibitor-application-form input[type="file"]::file-selector-button {
+  margin-right: 10px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
 .application-logo-upload__body small { color: var(--text-muted); }
 .application-logo-upload__placeholder { display: grid; place-items: center; color: var(--accent); }
 @media (max-width: 520px) { .application-logo-upload__body { align-items: flex-start; flex-direction: column; } }

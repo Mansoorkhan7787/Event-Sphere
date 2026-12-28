@@ -336,7 +336,7 @@ export function ExhibitorApplicationForm() {
         description="Your application is submitted directly to the organizer."
       />
       <form
-        className="management-form management-form--single"
+        className="management-form management-form--single exhibitor-application-form"
         onSubmit={(e) => {
           e.preventDefault()
           submit.mutate(e.currentTarget)
