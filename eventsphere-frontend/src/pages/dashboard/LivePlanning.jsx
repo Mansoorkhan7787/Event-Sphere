@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ClipboardCheck, LayoutGrid } from 'lucide-react'
+import { CalendarDays, ClipboardCheck, LayoutGrid, MapPin, Mic2, Users } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -214,24 +214,29 @@ export function SessionEditor({ admin }) {
           </div>
         </form>
       )}
-      <div className="schedule-layout">
-        <main>
+      <div className="session-list">
           {query.data?.data?.map((session) => (
-            <article className="schedule-session" key={session.id}>
-              <time>{new Date(session.startTime).toLocaleString()} – {new Date(session.endTime).toLocaleString()}</time>
-              <div>
-                <StatusBadge status={session.status} /> <small>{session.sessionType}</small>
+            <article className="session-card" key={session.id}>
+              <div className="session-card__date">
+                <CalendarDays size={19} aria-hidden="true" />
+                <span>Starts</span>
+                <time dateTime={session.startTime}>{new Date(session.startTime).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
+                <span>Ends</span>
+                <time dateTime={session.endTime}>{new Date(session.endTime).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
+              </div>
+              <div className="session-card__content">
+                <div className="session-card__badges"><StatusBadge status={session.status} /><span className="session-card__type">{session.sessionType?.replace(/([a-z])([A-Z])/g, '$1 $2')}</span></div>
                 <h2>{session.title}</h2>
-                {session.topic && <p>Topic: {session.topic}</p>}
-                <p>
-                  {session.speaker} · {session.location}
-                </p>
-                <p>
-                  {session.registrationCount}/{session.capacity} registered
-                </p>
+                {session.topic && <p className="session-card__topic">Topic: {session.topic}</p>}
+                {session.description && <p className="session-card__description">{session.description}</p>}
+                <div className="session-card__details">
+                  <span><MapPin size={16} aria-hidden="true" />{session.location || 'Location to be announced'}</span>
+                  {session.speakers?.length > 0 && <span><Mic2 size={16} aria-hidden="true" />{session.speakers.map((speaker) => speaker.fullName).filter(Boolean).join(', ')}</span>}
+                  <span><Users size={16} aria-hidden="true" />{session.registrationCount || 0} / {session.capacity} registered</span>
+                </div>
               </div>
               {admin ? (
-                <div>
+                <div className="session-card__actions">
                   <Button
                     variant="secondary"
                     onClick={() => {
@@ -258,7 +263,6 @@ export function SessionEditor({ admin }) {
               )}
             </article>
           ))}
-        </main>
       </div>
       {query.isLoading && <p>Loading schedule...</p>}
       {query.isError && <p role="alert">Unable to load the schedule. Please try again.</p>}
