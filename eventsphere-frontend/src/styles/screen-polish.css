@@ -695,6 +695,9 @@
   display: grid;
   gap: 16px;
 }
+.support-form + .dashboard-session-list {
+  margin-top: 24px;
+}
 .session-card {
   display: grid;
   grid-template-columns: 185px minmax(0, 1fr) auto;
