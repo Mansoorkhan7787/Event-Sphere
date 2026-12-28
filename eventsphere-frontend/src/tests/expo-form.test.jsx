@@ -60,6 +60,15 @@ describe('expo creation', () => {
     expect(screen.getByRole('checkbox', { name: 'Make this expo visible to visitors' })).not.toBeChecked()
     expect(screen.queryByLabelText('Status')).not.toBeInTheDocument()
   })
+  it('shows the venue scheduling conflict returned by the server', async () => {
+    const message = 'An Expo is already scheduled at this venue during the selected date and time. Please select another time or venue.'
+    vi.spyOn(eventService, 'create').mockRejectedValue({ message })
+    const user = userEvent.setup()
+    renderForm()
+    await completeForm(user)
+    await user.click(screen.getByRole('button', { name: 'Create expo' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+  })
   it('explains invalid date ranges without submitting', async () => {
     const create = vi.spyOn(eventService, 'create')
     const user = userEvent.setup()

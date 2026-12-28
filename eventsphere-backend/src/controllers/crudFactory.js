@@ -12,6 +12,7 @@ import { Expo } from '../models/Expo.js'
 import { ExhibitorProfile } from '../models/ExhibitorProfile.js'
 import { resourceSearch } from '../utils/resourceSearch.js'
 import { scheduledExpoStatus } from '../services/expoStatusService.js'
+import { withVenueScheduleLock } from '../services/expoVenueSchedule.js'
 
 const publicProfile = (item, req, Model) => {
   if (
@@ -71,6 +72,8 @@ async function validateTiming(Model, input, id) {
     }
     const opening = input.openingTime === undefined ? existing?.openingTime : input.openingTime
     const closing = input.closingTime === undefined ? existing?.closingTime : input.closingTime
+    if ([opening, closing].some((time) => time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)))
+      throw badRequest('Enter a valid opening and closing time')
     if (opening && closing && closing <= opening)
       throw badRequest('Closing time must be later than opening time')
   }
@@ -155,7 +158,9 @@ export const crudController = (
     await validateTiming(Model, req.body)
     if (Model.modelName === 'Expo' && req.body.startDate && req.body.endDate && req.body.status && !['draft', 'cancelled'].includes(req.body.status))
       req.body.status = scheduledExpoStatus(req.body)
-    const data = await Model.create(req.body)
+    const data = Model.modelName === 'Expo'
+      ? await withVenueScheduleLock(req.body, () => Model.create(req.body))
+      : await Model.create(req.body)
     req.app.get('io')?.emit('resource:changed', {
       resource: Model.modelName,
       id: data.id,
@@ -167,17 +172,25 @@ export const crudController = (
   update: asyncHandler(async (req, res) => {
     await validateParentExpo(Model, req.body)
     await validateTiming(Model, req.body, req.params.id)
+    let expoForSchedule
     if (Model.modelName === 'Expo') {
       const existing = await Model.findById(req.params.id)
       if (!existing) throw notFound(name)
       const status = req.body.status ?? existing.status
       if (!['draft', 'cancelled'].includes(status))
         req.body.status = scheduledExpoStatus({ ...existing.toObject(), ...req.body })
+      const scheduleFields = ['venue', 'city', 'startDate', 'endDate', 'openingTime', 'closingTime']
+      const scheduleChanged = scheduleFields.some((field) => {
+        if (req.body[field] === undefined) return false
+        if (['startDate', 'endDate'].includes(field))
+          return new Date(req.body[field]).getTime() !== new Date(existing[field]).getTime()
+        return String(req.body[field] ?? '').trim().toLowerCase() !== String(existing[field] ?? '').trim().toLowerCase()
+      })
+      if (scheduleChanged || (existing.status === 'cancelled' && status !== 'cancelled'))
+        expoForSchedule = { ...existing.toObject(), ...req.body }
     }
-    const data = await Model.findByIdAndUpdate(req.params.id, req.body, {
-      new: true,
-      runValidators: true,
-    })
+    const performUpdate = () => Model.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true })
+    const data = expoForSchedule ? await withVenueScheduleLock(expoForSchedule, performUpdate, req.params.id) : await performUpdate()
     if (!data) throw notFound(name)
     req.app.get('io')?.emit('resource:changed', {
       resource: Model.modelName,

@@ -111,6 +111,13 @@ suite('event participation workflow', () => {
     })
     expect(event.status).toBe(201)
     expoId = event.body.data.id
+    const duplicateVenue = await organizer.post('/api/v1/events').send({
+      title: 'Conflicting Expo', slug: `conflict-${id}`, description: 'Test event',
+      category: 'Technology', venue: ' HALL ', city: 'karachi',
+      startDate: '2030-01-10', endDate: '2030-01-11', status: 'draft',
+    })
+    expect(duplicateVenue.status).toBe(409)
+    expect(duplicateVenue.body.message).toBe('An Expo is already scheduled at this venue during the selected date and time. Please select another time or venue.')
     expect((await attendee.post('/api/v1/events').send({ title: 'Unauthorized' })).status).toBe(403)
     const missingExpo = new mongoose.Types.ObjectId().toString()
     expect((await organizer.post('/api/v1/sessions').send({ expoId: missingExpo })).status).toBe(404)
@@ -119,13 +126,23 @@ suite('event participation workflow', () => {
     expect((await organizer.patch(`/api/v1/events/${expoId}`).send({ title: '' })).status).toBe(422)
     const removableExpo = await organizer.post('/api/v1/events').send({
       title: 'Temporary Expo', slug: `delete-${id}`, description: 'Temporary test',
-      category: 'Technology', venue: 'Hall', city: 'Karachi',
+      category: 'Technology', venue: 'Other Hall', city: 'Karachi',
       startDate: '2030-01-10', endDate: '2030-01-11', maxAttendees: 25, status: 'draft',
     })
     expect(removableExpo.status).toBe(201)
     const tempId = removableExpo.body.data.id
+    const conflictingEdit = await organizer.patch(`/api/v1/events/${tempId}`).send({ venue: 'Hall' })
+    expect(conflictingEdit.status).toBe(409)
+    expect(conflictingEdit.body.code).toBe('EXPO_VENUE_CONFLICT')
     expect((await organizer.patch(`/api/v1/events/${tempId}`).send({ title: 'Edited Temporary Expo' })).body.data.title).toBe('Edited Temporary Expo')
     expect((await organizer.delete(`/api/v1/events/${tempId}`)).status).toBe(200)
+    const concurrent = await Promise.all([1, 2].map((number) => organizer.post('/api/v1/events').send({
+      title: `Concurrent Expo ${number}`, slug: `concurrent-${id}-${number}`, description: 'Test event',
+      category: 'Technology', venue: `Concurrent Hall ${id}`, city: 'Karachi',
+      startDate: '2030-02-10', endDate: '2030-02-10', openingTime: '09:00', closingTime: '17:00', status: 'draft',
+    })))
+    expect(concurrent.map((result) => result.status).sort()).toEqual([201, 409])
+    await organizer.delete(`/api/v1/events/${concurrent.find((result) => result.status === 201).body.data.id}`)
     expect((await organizer.get(`/api/v1/events/${tempId}`)).status).toBe(404)
     expect((await attendee.post(`/api/v1/registrations/events/${expoId}`)).status).toBe(201)
     expect((await attendee.post(`/api/v1/registrations/events/${expoId}`)).status).toBe(409)
