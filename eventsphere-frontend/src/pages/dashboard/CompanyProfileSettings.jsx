@@ -11,11 +11,18 @@ export function CompanyProfileSettings() {
   const client = useQueryClient()
   const [error, setError] = useState('')
   const logoInput = useRef(null)
+  const descriptionInput = useRef(null)
   const query = useQuery({
     queryKey: ['company-profile'],
     queryFn: () => apiClient.get('/profile/me'),
   })
   const profile = query.data?.data
+  const applications = useQuery({
+    queryKey: ['company-profile-applications', profile?.id],
+    queryFn: () => apiClient.get('/applications', { params: { limit: 100 } }),
+    enabled: Boolean(profile?.id),
+  })
+  const savedDescriptions = (Array.isArray(applications.data?.data) ? applications.data.data : []).filter((item) => typeof item.productsDescription === 'string' && item.productsDescription.trim())
   const save = useMutation({
     mutationFn: async ({ values, file }) => {
       let companyLogoUrl = profile?.companyLogoUrl
@@ -147,13 +154,31 @@ export function CompanyProfileSettings() {
                   Company description <small>Optional</small>
                 </span>
                 <textarea
+                  ref={descriptionInput}
                   name="description"
                   rows="5"
                   maxLength="3000"
                   placeholder="Tell visitors about your company and what you offer."
                   defaultValue={profile?.description || ''}
                 />
+                <small>This description appears on your public company profile.</small>
               </label>
+              {applications.isError && <p className="account-settings__wide" role="status">Saved application descriptions could not be loaded. You can still write your company description above.</p>}
+              {savedDescriptions.length > 0 && (
+                <label className="account-settings__wide">
+                  <span>Use text from an expo application <small>Optional</small></span>
+                  <select defaultValue="" onChange={(event) => {
+                    const selected = savedDescriptions.find((item) => item.id === event.target.value)
+                    if (selected && descriptionInput.current) descriptionInput.current.value = selected.productsDescription.slice(0, 3000)
+                  }}>
+                    <option value="">Choose an application</option>
+                    {savedDescriptions.map((item) => (
+                      <option key={item.id} value={item.id}>{`${item.companyDetails?.companyName || 'Application'} · ${item.createdAt ? new Date(item.createdAt).toLocaleDateString() : item.id.slice(-6)} · ${item.productsDescription.slice(0, 60)}`}</option>
+                    ))}
+                  </select>
+                  <small>Review the copied text and save your profile to make it public. Up to 3,000 characters are copied; contact details and documents are not copied.</small>
+                </label>
+              )}
             </div>
           </section>
           <section className="account-settings__card">

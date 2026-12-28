@@ -77,6 +77,7 @@ export function ExhibitorProfilePage() {
     ? `${new URL(env.apiBaseUrl).origin}${exhibitor.companyLogoUrl}`
     : exhibitor.companyLogoUrl
   const catalogue = env.useMocks ? exhibitor.products || [] : products.data?.data || []
+  const isOwner = Boolean(currentUser?.id && exhibitor.userId && String(currentUser.id) === String(exhibitor.userId))
   const locations = (booths.data?.data || []).filter((booth) =>
     booth.status === 'allocated' && String(booth.allocatedExhibitorId?.id || booth.allocatedExhibitorId) === exhibitorId,
   )
@@ -116,7 +117,8 @@ export function ExhibitorProfilePage() {
         <main>
           <section>
             <div className="company-profile-public__section-heading"><span className="company-profile-public__section-icon"><Building2 size={20} aria-hidden="true" /></span><div><span className="eyebrow">About the company</span><h2>Company overview</h2></div></div>
-            <p className="company-profile-public__description">{exhibitor.description || 'No description provided.'}</p>
+            <p className="company-profile-public__description">{exhibitor.description || 'This company has not added a public description yet.'}</p>
+            {isOwner && <Link className="company-profile-public__website" to="/exhibitor/company-profile">Edit company profile <ArrowUpRight size={15} aria-hidden="true" /></Link>}
             {exhibitor.website && (
               <a className="company-profile-public__website" href={exhibitor.website} target="_blank" rel="noreferrer">
                 <Globe size={16} aria-hidden="true" /> Visit company website <ArrowUpRight size={15} aria-hidden="true" />
@@ -131,6 +133,12 @@ export function ExhibitorProfilePage() {
                   <span className="product-showcase__icon"><Package size={18} aria-hidden="true" /></span>
                   <h3>{typeof product === 'string' ? product : product.name}</h3>
                   {product.description && <p>{product.description}</p>}
+                  {typeof product !== 'string' && (product.category || product.type) && (
+                    <div className="product-showcase__details">
+                      {product.type && <span>{product.type === 'service' ? 'Service' : 'Product'}</span>}
+                      {product.category && <span>{product.category}</span>}
+                    </div>
+                  )}
                 </article>
               ))}
             </div>
@@ -141,6 +149,7 @@ export function ExhibitorProfilePage() {
                 {eventId
                   ? 'No published products assigned to a booth at this event yet.'
                   : 'No published products yet.'}
+                {isOwner && <> <Link to="/exhibitor/products">Manage products and services</Link>.</>}
               </p>
             )}
             {products.data?.pagination?.pages > 1 && (

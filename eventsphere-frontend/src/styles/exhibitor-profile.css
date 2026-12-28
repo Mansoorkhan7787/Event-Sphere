@@ -93,3 +93,20 @@
   .company-profile-public main > section, .company-profile-public__grid > aside { padding: 20px; }
   .product-showcase { grid-template-columns: 1fr; }
 }
+
+.product-showcase .product-showcase__details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.product-showcase article .product-showcase__details span {
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
