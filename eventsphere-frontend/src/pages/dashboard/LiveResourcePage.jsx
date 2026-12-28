@@ -11,6 +11,7 @@ import {
   Users,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import '../../styles/registration-list.css'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
@@ -176,7 +177,9 @@ function ResourcePageContents({ type, role = 'admin', selectedExpoId, accountId 
             ? `Applications for ${expoQuery.data?.data?.title || 'the selected expo'}.`
             : ['attendees', 'exhibitors'].includes(type)
             ? 'Registered user accounts, including users who have not joined an expo yet.'
-            : 'Browse and manage your records.'
+            : type === 'registrations'
+              ? 'View your expo registrations and download your tickets.'
+              : 'Browse and manage your records.'
         }
         actions={
           createPath ? (
@@ -197,7 +200,7 @@ function ResourcePageContents({ type, role = 'admin', selectedExpoId, accountId 
       />
       {selectedExpoId && <p><Link className="back-link" to={`/admin/events/${encodeURIComponent(selectedExpoId)}`}>← Back to expo</Link></p>}
       {accountId && <p><Link className="back-link" to={`/admin/${type}`}>← View all {title.toLowerCase()}</Link></p>}
-      <section className="resource-panel">
+      <section className={`resource-panel${type === 'registrations' ? ' resource-panel--registrations' : ''}`}>
         <div className="resource-toolbar">
           <SearchField
             value={query}
@@ -230,7 +233,7 @@ function ResourcePageContents({ type, role = 'admin', selectedExpoId, accountId 
             action={<Button onClick={() => resourceQuery.refetch()}>Try again</Button>}
           />
         ) : filtered.length ? (
-          <div className="resource-list">
+          <div className={`resource-list${type === 'registrations' ? ' resource-list--registrations' : ''}`}>
             {filtered.map((row) => (
               <article key={row.id}>
                 <span className="avatar avatar--square">
@@ -238,14 +241,14 @@ function ResourcePageContents({ type, role = 'admin', selectedExpoId, accountId 
                 </span>
                 <div className="resource-list__primary">
                   <strong>{row.primary}</strong>
-                  <small>{row.secondary}</small>
+                  <small>{type === 'registrations' && row.secondary ? `Ticket ${row.secondary}` : row.secondary}</small>
                   {type === 'booths' && row.exhibitorName && (
                     <small className="resource-list__exhibitor">Exhibitor: {row.exhibitorName}</small>
                   )}
                 </div>
-                <span className="resource-list__context">{row.meta}</span>
+                {type !== 'registrations' && <span className="resource-list__context">{row.meta}</span>}
                 <StatusBadge status={row.status} />
-                <span className="mono resource-list__id">{row.id}</span>
+                {type !== 'registrations' && <span className="mono resource-list__id">{row.id}</span>}
                 <div className="resource-list__actions">
                   {type === 'registrations' && ['confirmed', 'attended'].includes(row.status) && (
                     <Button size="sm" variant="secondary" disabled={Boolean(downloadingTicket)} onClick={() => downloadTicket(row)}>
@@ -266,7 +269,7 @@ function ResourcePageContents({ type, role = 'admin', selectedExpoId, accountId 
                   )}
                   {rowLink(row) && (
                     <Link className="button button--ghost button--sm" to={rowLink(row)}>
-                      View
+                      {type === 'registrations' ? 'View expo' : 'View'}
                     </Link>
                   )}
                   {((role === 'admin' && ['attendees', 'exhibitors'].includes(type)) ||

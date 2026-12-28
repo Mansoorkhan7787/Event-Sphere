@@ -1,0 +1,60 @@
+/* Registration rows have their own layout so ticket actions have enough room. */
+.resource-panel--registrations .resource-toolbar {
+  padding: 16px 20px;
+  gap: 16px;
+  align-items: center;
+}
+.resource-list--registrations > article {
+  grid-template-columns: 42px minmax(0, 1fr) auto auto;
+  gap: 16px;
+  min-height: 96px;
+  padding: 18px 20px;
+}
+.resource-list--registrations > article:last-child { border-bottom: 0; }
+.resource-list--registrations .avatar { width: 42px; height: 42px; border-radius: 11px; }
+.resource-list--registrations .resource-list__primary { gap: 5px; }
+.resource-list--registrations .resource-list__primary strong {
+  font-size: 14px;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.resource-list--registrations .resource-list__primary small { font-size: 12px; }
+.resource-list--registrations .status { justify-self: start; white-space: nowrap; }
+.resource-list--registrations .resource-list__actions {
+  display: flex;
+  grid-column: auto;
+  grid-row: auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+.resource-list--registrations .resource-list__actions .button {
+  min-height: 40px;
+  flex-shrink: 0;
+  gap: 7px;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .resource-panel--registrations .resource-toolbar { align-items: stretch; }
+  .resource-list--registrations > article {
+    grid-template-columns: 42px minmax(0, 1fr) auto;
+    gap: 12px;
+    padding: 16px;
+  }
+  .resource-list--registrations > article .status { grid-column: 3; grid-row: 1; }
+  .resource-list--registrations .resource-list__actions {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 440px) {
+  .resource-panel--registrations .resource-toolbar { padding: 14px; }
+  .resource-list--registrations > article { grid-template-columns: 42px minmax(0, 1fr); }
+  .resource-list--registrations > article .status { grid-column: 2; grid-row: 2; }
+  .resource-list--registrations .resource-list__actions { grid-column: 1 / -1; grid-row: 3; }
+  .resource-list--registrations .resource-list__actions .button { flex: 1 1 auto; }
+}
