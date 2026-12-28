@@ -1,0 +1,95 @@
+.company-profile-public {
+  width: min(100% - 48px, 1200px);
+  margin: 0 auto;
+  padding: 126px 0 88px;
+}
+.company-profile-public__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 22px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.company-profile-public__back:hover,
+.company-profile-public__detail-link:hover,
+.company-profile-public__website:hover { text-decoration: underline; }
+.company-profile-public > header {
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  gap: 24px;
+  padding: 30px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 10px 32px rgba(15, 36, 61, .05);
+}
+.company-profile-public__logo {
+  width: 96px;
+  height: 96px;
+  border-radius: 16px;
+  background: var(--navy);
+  overflow: hidden;
+}
+.company-profile-public h1 {
+  margin: 7px 0 5px;
+  font-size: clamp(28px, 3.2vw, 42px);
+  line-height: 1.13;
+  letter-spacing: -.035em;
+}
+.company-profile-public header p { color: var(--text-muted); font-size: 14px; }
+.company-profile-public__grid {
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 320px);
+  gap: 24px;
+  align-items: start;
+  padding-top: 24px;
+}
+.company-profile-public main { gap: 24px; }
+.company-profile-public main > section,
+.company-profile-public__grid > aside {
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 4px 18px rgba(15, 36, 61, .035);
+}
+.company-profile-public__section-heading,
+.company-profile-public__aside-heading { display: flex; align-items: center; gap: 13px; margin-bottom: 22px; }
+.company-profile-public__section-icon,
+.product-showcase__icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #cffafe;
+  color: #087b98;
+}
+.company-profile-public main section .company-profile-public__section-heading h2,
+.company-profile-public__aside-heading h2 { margin: 3px 0 0; font-size: 21px; line-height: 1.25; letter-spacing: -.02em; }
+.company-profile-public__description { margin: 0; line-height: 1.75; white-space: pre-wrap; }
+.company-profile-public__website,
+.company-profile-public__detail-link { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--accent); font-weight: 700; text-decoration: none; }
+.company-profile-public__website { margin-top: 18px; font-size: 13px; }
+.company-profile-public__grid > aside dl { margin: 0; padding-top: 20px; gap: 20px; }
+.company-profile-public__grid > aside dt { font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+.company-profile-public__grid > aside dd { font-size: 14px; line-height: 1.6; }
+.company-profile-public__detail-link { display: flex; width: fit-content; margin-top: 8px; font-size: 13px; }
+.product-showcase { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.product-showcase article { min-height: 0; padding: 20px; gap: 10px; background: var(--surface); }
+.product-showcase article .product-showcase__icon { flex: 0 0 38px; width: 38px; height: 38px; border-radius: 10px; }
+.product-showcase h3 { margin: 2px 0 0; font-size: 16px; line-height: 1.4; }
+.product-showcase p { line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 800px) {
+  .company-profile-public__grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .company-profile-public { width: calc(100% - 32px); padding: 105px 0 60px; }
+  .company-profile-public > header { grid-template-columns: 72px minmax(0, 1fr); gap: 16px; padding: 20px; }
+  .company-profile-public__logo { width: 72px; height: 72px; }
+  .company-profile-public > header > .button { grid-column: 1 / -1; }
+  .company-profile-public main > section, .company-profile-public__grid > aside { padding: 20px; }
+  .product-showcase { grid-template-columns: 1fr; }
+}

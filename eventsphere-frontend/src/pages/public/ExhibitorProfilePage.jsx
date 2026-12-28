@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { ArrowLeft, ArrowUpRight, Building2, Globe, Mail, MapPin, Package } from 'lucide-react'
+import '../../styles/exhibitor-profile.css'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -80,6 +82,7 @@ export function ExhibitorProfilePage() {
   )
   return (
     <article className="company-profile-public">
+      <Link className="company-profile-public__back" to={eventId ? `/exhibitors?eventId=${encodeURIComponent(eventId)}` : '/exhibitors'}><ArrowLeft size={16} aria-hidden="true" /> Back to exhibitors</Link>
       <header>
         <div className="company-profile-public__logo">
           {logo ? (
@@ -89,7 +92,7 @@ export function ExhibitorProfilePage() {
               style={{ width: '100%', height: '100%', objectFit: 'contain' }}
             />
           ) : (
-            exhibitor.initials
+            exhibitor.initials || exhibitor.name?.slice(0, 2).toUpperCase() || 'EX'
           )}
         </div>
         <div>
@@ -112,19 +115,20 @@ export function ExhibitorProfilePage() {
       <div className="company-profile-public__grid">
         <main>
           <section>
-            <h2>Company overview</h2>
-            <p>{exhibitor.description || 'No description provided.'}</p>
+            <div className="company-profile-public__section-heading"><span className="company-profile-public__section-icon"><Building2 size={20} aria-hidden="true" /></span><div><span className="eyebrow">About the company</span><h2>Company overview</h2></div></div>
+            <p className="company-profile-public__description">{exhibitor.description || 'No description provided.'}</p>
             {exhibitor.website && (
-              <a href={exhibitor.website} target="_blank" rel="noreferrer">
-                Visit company website
+              <a className="company-profile-public__website" href={exhibitor.website} target="_blank" rel="noreferrer">
+                <Globe size={16} aria-hidden="true" /> Visit company website <ArrowUpRight size={15} aria-hidden="true" />
               </a>
             )}
           </section>
           <section>
-            <h2>Products and services</h2>
+            <div className="company-profile-public__section-heading"><span className="company-profile-public__section-icon"><Package size={20} aria-hidden="true" /></span><div><span className="eyebrow">Company catalogue</span><h2>Products and services</h2></div></div>
             <div className="product-showcase">
               {catalogue.map((product, index) => (
                 <article key={product.id || index}>
+                  <span className="product-showcase__icon"><Package size={18} aria-hidden="true" /></span>
                   <h3>{typeof product === 'string' ? product : product.name}</h3>
                   {product.description && <p>{product.description}</p>}
                 </article>
@@ -159,17 +163,18 @@ export function ExhibitorProfilePage() {
           </section>
         </main>
         <aside>
+          <div className="company-profile-public__aside-heading"><span className="company-profile-public__section-icon"><Building2 size={19} aria-hidden="true" /></span><div><span className="eyebrow">At a glance</span><h2>Company details</h2></div></div>
           <dl>
             <div>
               <dt>Industry</dt>
-              <dd>{exhibitor.industry}</dd>
+              <dd>{exhibitor.industry || 'Not specified'}</dd>
             </div>
             {eventId && (
               <div>
                 <dt>Booth location</dt>
                 <dd>
                   {booths.isLoading ? 'Loading booth location…' : booths.isError ? 'Booth location unavailable' : locations.length ? locations.map((booth) => booth.boothNumber).join(', ') : 'Not assigned yet'}
-                  {' '}<Link to={`/events/${encodeURIComponent(eventId)}#floor-plan`}>View floor plan</Link>
+                  <Link className="company-profile-public__detail-link" to={`/events/${encodeURIComponent(eventId)}#floor-plan`}><MapPin size={15} aria-hidden="true" /> View floor plan <ArrowUpRight size={14} aria-hidden="true" /></Link>
                 </dd>
               </div>
             )}
@@ -177,7 +182,7 @@ export function ExhibitorProfilePage() {
               <div>
                 <dt>Public email</dt>
                 <dd>
-                  <a href={`mailto:${exhibitor.contactEmail}`}>{exhibitor.contactEmail}</a>
+                  <a className="company-profile-public__detail-link" href={`mailto:${exhibitor.contactEmail}`}><Mail size={15} aria-hidden="true" /> {exhibitor.contactEmail}</a>
                 </dd>
               </div>
             )}
