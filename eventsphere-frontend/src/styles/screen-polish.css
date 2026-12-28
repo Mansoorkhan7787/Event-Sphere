@@ -598,12 +598,19 @@
 .floorplan-reservation { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 18px 22px; }
 .floorplan-reservation + .floorplan-reservation { border-top: 1px solid var(--border); }
 .floorplan-reservation > div { min-width: 0; overflow-wrap: anywhere; }
+.support-form.floorplan-booth-form {
+  width: min(100%, 900px);
+  margin: 24px auto 0;
+  scroll-margin-top: 96px;
+}
+.floorplan-booth-form h2 { margin: 0 0 4px; }
 @media (max-width: 520px) {
   .floorplan-list__heading { flex-wrap: wrap; padding: 17px; }
   .floorplan-list__heading > div { flex: 1 1 calc(100% - 58px); }
   .floorplan-list__count { margin-left: 56px; }
   .floorplan-list__empty, .floorplan-reservation { padding: 18px; }
   .floorplan-reservation { align-items: flex-start; flex-direction: column; }
+  .support-form.floorplan-booth-form { margin-top: 20px; padding: 22px 18px; scroll-margin-top: 80px; }
 }
 @media (max-width: 600px) {
   .support-queue .resource-list > article {

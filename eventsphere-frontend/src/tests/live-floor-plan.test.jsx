@@ -30,3 +30,20 @@ it('shows booth details and retains the select action', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Select' }))
   expect(screen.getByRole('heading', { name: 'Edit booth' })).toBeInTheDocument()
 })
+
+it('opens the booth form, scrolls to it, and focuses the booth number', async () => {
+  vi.spyOn(boothService, 'getByEvent').mockResolvedValue({ data: [] })
+  vi.spyOn(boothService, 'getPendingReservations').mockResolvedValue({ data: [] })
+  const previous = Element.prototype.scrollIntoView
+  const scroll = vi.fn()
+  Element.prototype.scrollIntoView = scroll
+  try {
+    renderPlan()
+    await userEvent.click(screen.getByRole('button', { name: 'Add booth' }))
+    expect(screen.getByRole('heading', { name: 'Add booth' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Booth number')).toHaveFocus()
+    expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }))
+  } finally {
+    Element.prototype.scrollIntoView = previous
+  }
+})

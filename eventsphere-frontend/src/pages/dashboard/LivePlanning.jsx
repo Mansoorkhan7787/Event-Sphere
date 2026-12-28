@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ClipboardCheck, LayoutGrid } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { apiClient } from '../../api/axiosClient'
@@ -241,6 +241,14 @@ export function LiveFloorPlan({ mode }) {
   const { eventId } = useParams()
   const client = useQueryClient()
   const [selected, setSelected] = useState(null)
+  const boothFormRef = useRef(null)
+  const boothNumberRef = useRef(null)
+  useEffect(() => {
+    if (!selected || mode !== 'admin') return
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    boothFormRef.current?.scrollIntoView?.({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })
+    boothNumberRef.current?.focus({ preventScroll: true })
+  }, [selected, mode])
   const query = useQuery({
     queryKey: ['booths', eventId],
     queryFn: () => boothService.getByEvent(eventId),
@@ -384,7 +392,8 @@ export function LiveFloorPlan({ mode }) {
       {selected && mode === 'admin' && (
         <form
           key={selected.id || 'new'}
-          className="support-form"
+          className="support-form floorplan-booth-form"
+          ref={boothFormRef}
           onSubmit={(e) => {
             e.preventDefault()
             save.mutate(e.currentTarget)
@@ -394,7 +403,7 @@ export function LiveFloorPlan({ mode }) {
           <div className="field-row">
             <label>
               <span>Booth number</span>
-              <input name="boothNumber" required defaultValue={selected.boothNumber} />
+              <input ref={boothNumberRef} name="boothNumber" required defaultValue={selected.boothNumber} />
             </label>
             <label>
               <span>Category</span>
