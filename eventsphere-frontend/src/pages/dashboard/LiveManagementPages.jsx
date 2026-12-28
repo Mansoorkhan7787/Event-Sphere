@@ -457,7 +457,7 @@ export function SessionDetailPage() {
     <div className="dashboard-page">
       <div className="session-detail">
         <main>
-          <StatusBadge status={session.status}>{session.sessionType}</StatusBadge>
+          <StatusBadge status={session.status} /> <span>{session.sessionType}</span>
           <h1>{session.title}</h1>
           <p>{session.description}</p>
           <div className="session-detail__facts">

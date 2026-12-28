@@ -2,6 +2,7 @@ import { BoothReservation } from '../models/BoothReservation.js'
 import { Booth } from '../models/Booth.js'
 import { Bookmark } from '../models/Bookmark.js'
 import { Session } from '../models/Session.js'
+import { updateSessionStatuses } from '../services/sessionStatusService.js'
 import { Notification } from '../models/Notification.js'
 import { updateExpoStatuses } from '../services/expoStatusService.js'
 
@@ -82,7 +83,7 @@ export async function createBookmarkReminders(io) {
 
 export function startMaintenanceJobs(logger, io) {
   const run = () =>
-    Promise.all([expireReservations(io), createBookmarkReminders(io), updateExpoStatuses(io)]).catch((error) =>
+    Promise.all([expireReservations(io), createBookmarkReminders(io), updateExpoStatuses(io), updateSessionStatuses(io)]).catch((error) =>
       logger.error({ err: error }, 'Maintenance job failed'),
     )
   run()

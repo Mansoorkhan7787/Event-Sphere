@@ -12,6 +12,7 @@ import { Expo } from '../models/Expo.js'
 import { ExhibitorProfile } from '../models/ExhibitorProfile.js'
 import { resourceSearch } from '../utils/resourceSearch.js'
 import { scheduledExpoStatus } from '../services/expoStatusService.js'
+import { scheduledSessionStatus } from '../services/sessionStatusService.js'
 import { withVenueScheduleLock } from '../services/expoVenueSchedule.js'
 import { historyCutoff } from '../utils/eventDates.js'
 
@@ -59,6 +60,23 @@ async function validateTiming(Model, input, id) {
       (Model.modelName === 'Session' && new Date(end).getTime() === new Date(start).getTime()))
   )
     throw badRequest('End date or time must be after the start')
+  if (Model.modelName === 'Session' && start && end) {
+    if (existing && input.expoId && String(existing.expoId) !== String(input.expoId))
+      throw badRequest('A session cannot be moved to another expo.')
+    const expo = await Expo.findById(input.expoId || existing?.expoId)
+    if (!expo) throw notFound('Expo')
+    const zone = expo.timeZone || 'Asia/Karachi'
+    const startDate = historyCutoff(new Date(start), zone)
+    const endDate = historyCutoff(new Date(end), zone)
+    const today = historyCutoff(new Date(), zone)
+    const first = new Date(expo.startDate).toISOString().slice(0, 10)
+    const last = new Date(expo.endDate).toISOString().slice(0, 10)
+    const unchangedStart = existing && new Date(start).getTime() === new Date(existing.startTime).getTime()
+    if (!unchangedStart && startDate < today)
+      throw badRequest('Session start date cannot be before the current date.', 'PAST_SESSION_DATE')
+    if (startDate.toISOString().slice(0, 10) < first || endDate.toISOString().slice(0, 10) > last)
+      throw badRequest('Session start and end must be within the expo dates.', 'SESSION_OUTSIDE_EXPO_DATES')
+  }
   if (Model.modelName === 'Expo') {
     let today
     try { today = historyCutoff(new Date(), input.timeZone || existing?.timeZone || undefined) }
@@ -119,6 +137,8 @@ export const crudController = (
       Model.countDocuments(filter),
     ])
     let records = data.map((item) => publicProfile(item, req, Model))
+    if (Model.modelName === 'Session')
+      records = data.map((item) => ({ ...item.toJSON(), status: scheduledSessionStatus(item) }))
     if (Model.modelName === 'Booth' && req.auth?.role === 'admin' && data.length) {
       const exhibitorIds = data
         .filter((booth) => booth.status === 'allocated' && booth.allocatedExhibitorId)
@@ -177,7 +197,9 @@ export const crudController = (
   get: asyncHandler(async (req, res) => {
     const data = await Model.findOne({ _id: req.params.id, ...req.resourceFilter })
     if (!data) throw notFound(name)
-    sendSuccess(res, { data: publicProfile(data, req, Model) })
+    sendSuccess(res, { data: Model.modelName === 'Session'
+      ? { ...data.toJSON(), status: scheduledSessionStatus(data) }
+      : publicProfile(data, req, Model) })
   }),
   create: asyncHandler(async (req, res) => {
     if (Model.modelName === 'Expo') req.body.organizerId = req.auth.userId
@@ -185,6 +207,8 @@ export const crudController = (
       throw badRequest('Booth allocation must be managed through the reservation workflow.')
     await validateParentExpo(Model, req.body)
     await validateTiming(Model, req.body)
+    if (Model.modelName === 'Session' && req.body.startTime && req.body.endTime)
+      req.body.status = scheduledSessionStatus(req.body)
     if (Model.modelName === 'Expo' && req.body.startDate && req.body.endDate && req.body.status && !['draft', 'cancelled'].includes(req.body.status))
       req.body.status = scheduledExpoStatus(req.body)
     const data = Model.modelName === 'Expo'
@@ -211,6 +235,12 @@ export const crudController = (
     }
     await validateParentExpo(Model, req.body)
     await validateTiming(Model, req.body, req.params.id)
+    if (Model.modelName === 'Session') {
+      const existing = await Model.findById(req.params.id)
+      if (!existing) throw notFound(name)
+      const status = req.body.status === 'cancelled' ? 'cancelled' : existing.status === 'cancelled' ? 'cancelled' : 'scheduled'
+      req.body.status = scheduledSessionStatus({ ...existing.toObject(), ...req.body, status })
+    }
     let expoForSchedule
     if (Model.modelName === 'Expo') {
       const existing = await Model.findById(req.params.id)

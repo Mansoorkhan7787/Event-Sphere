@@ -5,7 +5,7 @@ import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { apiClient } from '../../api/axiosClient'
 import { Button, EmptyState, PageHeader, StatusBadge } from '../../components/ui'
-import { boothService, sessionService } from '../../services'
+import { boothService, eventService, sessionService } from '../../services'
 
 const localDate = (value) => {
   if (!value) return ''
@@ -18,6 +18,23 @@ export function SessionEditor({ admin }) {
   const client = useQueryClient()
   const [editing, setEditing] = useState(null)
   const [open, setOpen] = useState(false)
+  const [openedAt, setOpenedAt] = useState(() => new Date())
+  const expoQuery = useQuery({
+    queryKey: ['event', eventId],
+    queryFn: () => eventService.getById(eventId),
+    enabled: Boolean(eventId) && admin,
+  })
+  const expo = expoQuery.data?.data
+  const expoStart = expo?.startDate?.slice(0, 10)
+  const expoEnd = expo?.endDate?.slice(0, 10)
+  const zone = expo?.timeZone || 'Asia/Karachi'
+  const deviceMatchesExpo = Intl.DateTimeFormat().resolvedOptions().timeZone === zone
+  const dateInZone = (value) => {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(value)
+    const get = (type) => parts.find((part) => part.type === type).value
+    return `${get('year')}-${get('month')}-${get('day')}`
+  }
+  const today = dateInZone(openedAt)
   const query = useQuery({
     queryKey: ['sessions', eventId],
     queryFn: () => sessionService.getByEvent(eventId),
@@ -27,6 +44,14 @@ export function SessionEditor({ admin }) {
       const v = Object.fromEntries(new FormData(form))
       if (new Date(v.endTime) <= new Date(v.startTime))
         throw new Error('End time must be later than start time')
+      if (!expoStart || !expoEnd) throw new Error('Expo dates could not be loaded. Please try again.')
+      const startDate = dateInZone(new Date(v.startTime))
+      const endDate = dateInZone(new Date(v.endTime))
+      const unchangedStart = editing && new Date(v.startTime).getTime() === new Date(editing.startTime).getTime()
+      if (!unchangedStart && startDate < dateInZone(new Date()))
+        throw new Error('Session start date cannot be before the current date.')
+      if (startDate < expoStart || endDate > expoEnd)
+        throw new Error('Session start and end must be within the expo dates.')
       const payload = {
         expoId: eventId,
         title: v.title,
@@ -37,7 +62,7 @@ export function SessionEditor({ admin }) {
         endTime: new Date(v.endTime).toISOString(),
         location: v.location,
         capacity: Number(v.capacity),
-        status: v.status,
+        ...(v.cancelSession === 'on' ? { status: 'cancelled' } : {}),
         speakers: v.speaker.trim()
           ? v.speaker
               .split(',')
@@ -79,6 +104,7 @@ export function SessionEditor({ admin }) {
             <Button
               onClick={() => {
                 setEditing(null)
+                setOpenedAt(new Date())
                 setOpen(true)
               }}
             >
@@ -97,6 +123,8 @@ export function SessionEditor({ admin }) {
           }}
         >
           <h2>{editing ? 'Edit session' : 'New session'}</h2>
+          {expo && <p>Session dates must be between {expoStart} and {expoEnd} ({zone}). Times use your device's time zone.</p>}
+          {expoQuery.isError && <p role="alert">Unable to load expo dates. Please reload and try again.</p>}
           <label>
             <span>Title</span>
             <input name="title" required defaultValue={editing?.title} />
@@ -128,6 +156,8 @@ export function SessionEditor({ admin }) {
                 name="startTime"
                 type="datetime-local"
                 required
+                min={!editing && deviceMatchesExpo && expoStart ? `${expoStart > today ? expoStart : today}T00:00` : undefined}
+                max={!editing && deviceMatchesExpo && expoEnd ? `${expoEnd}T23:59` : undefined}
                 defaultValue={localDate(editing?.startTime)}
               />
             </label>
@@ -137,6 +167,8 @@ export function SessionEditor({ admin }) {
                 name="endTime"
                 type="datetime-local"
                 required
+                min={!editing && deviceMatchesExpo && expoStart ? `${expoStart > today ? expoStart : today}T00:00` : undefined}
+                max={!editing && deviceMatchesExpo && expoEnd ? `${expoEnd}T23:59` : undefined}
                 defaultValue={localDate(editing?.endTime)}
               />
             </label>
@@ -164,17 +196,16 @@ export function SessionEditor({ admin }) {
               defaultValue={editing?.speakers?.map((x) => x.fullName).join(', ')}
             />
           </label>
-          <label>
-            <span>Status</span>
-            <select name="status" defaultValue={editing?.status || 'scheduled'}>
-              <option value="scheduled">Scheduled</option>
-              <option value="ongoing">Ongoing</option>
-              <option value="completed">Completed</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
-          </label>
+          <p>Session status updates automatically based on its start and end times.</p>
+          {editing && editing.status !== 'cancelled' && (
+            <label className="checkbox-label">
+              <input type="checkbox" name="cancelSession" />
+              <span>Cancel this session</span>
+            </label>
+          )}
+          {editing?.status === 'cancelled' && <p>This session is cancelled.</p>}
           <div>
-            <Button type="submit" loading={save.isPending}>
+            <Button type="submit" loading={save.isPending} disabled={!expo || expoQuery.isError}>
               Save session
             </Button>{' '}
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
@@ -189,7 +220,7 @@ export function SessionEditor({ admin }) {
             <article className="schedule-session" key={session.id}>
               <time>{new Date(session.startTime).toLocaleString()} – {new Date(session.endTime).toLocaleString()}</time>
               <div>
-                <StatusBadge status={session.status}>{session.sessionType}</StatusBadge>
+                <StatusBadge status={session.status} /> <small>{session.sessionType}</small>
                 <h2>{session.title}</h2>
                 {session.topic && <p>Topic: {session.topic}</p>}
                 <p>
@@ -205,6 +236,7 @@ export function SessionEditor({ admin }) {
                     variant="secondary"
                     onClick={() => {
                       setEditing(session)
+                      setOpenedAt(new Date())
                       setOpen(true)
                     }}
                   >

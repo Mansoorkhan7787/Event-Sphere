@@ -367,6 +367,7 @@ export const registerForSession = asyncHandler(async (req, res) => {
     {
       _id: req.params.sessionId,
       status: 'scheduled',
+      startTime: { $gt: new Date() },
       $expr: { $lt: ['$registrationCount', '$capacity'] },
     },
     { $inc: { registrationCount: 1 } },
@@ -404,7 +405,7 @@ export const toggleBookmark = asyncHandler(async (req, res) => {
     req.app.get('io')?.to(`user:${req.auth.userId}`).emit('resource:changed', {})
     return sendSuccess(res, { message: 'Bookmark removed', data: null })
   }
-  if (!(await Session.exists({ _id: req.params.sessionId, status: 'scheduled' })))
+  if (!(await Session.exists({ _id: req.params.sessionId, status: 'scheduled', startTime: { $gt: new Date() } })))
     throw notFound('Scheduled session')
   const data = await Bookmark.create({
     userId: req.auth.userId,
