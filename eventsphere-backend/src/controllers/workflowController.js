@@ -41,6 +41,8 @@ export const upsertMyProfile = asyncHandler(async (req, res) => {
   sendSuccess(res, { data: profile })
 })
 export const submitApplication = asyncHandler(async (req, res) => {
+  const useCompanyProfile = req.body.useCompanyProfile === true
+  if (!useCompanyProfile) {
   if (!req.body.companyDetails || typeof req.body.companyDetails.companyName !== 'string' || !req.body.companyDetails.companyName.trim())
     throw badRequest('Company name is required')
   if (typeof req.body.productsDescription !== 'string' || !req.body.productsDescription.trim())
@@ -50,7 +52,10 @@ export const submitApplication = asyncHandler(async (req, res) => {
     if (!match || !(await UploadedFile.exists({ _id: match[1], ownerId: req.auth.userId, category: 'companyLogo', isPublic: true })))
       throw forbidden('Please upload your own valid company logo.')
   }
+  }
   const profile = await profileFor(req.auth.userId)
+  if (useCompanyProfile && (!profile.companyName?.trim() || !profile.industry?.trim()))
+    throw badRequest('Please complete your company name and industry in your company profile.', 'PROFILE_INCOMPLETE')
   return withBoothReservationLock(req.body.expoId, `application:${profile._id}`, async () => {
   if (await ExhibitorApplication.exists({ expoId: req.body.expoId, exhibitorId: profile._id }))
     throw conflict('You have already applied for this expo.', 'APPLICATION_ALREADY_EXISTS')
@@ -58,7 +63,7 @@ export const submitApplication = asyncHandler(async (req, res) => {
   if (!expo) throw notFound('Published expo')
   if (expo.applicationDeadline && expo.applicationDeadline < historyCutoff())
     throw conflict('The application deadline has passed', 'APPLICATION_CLOSED')
-  const documents = req.body.documents || []
+  const documents = useCompanyProfile ? [] : req.body.documents || []
   if (!Array.isArray(documents) || documents.length > 10)
     throw badRequest('Up to 10 documents are allowed')
   const ownedDocuments = await UploadedFile.countDocuments({
@@ -70,8 +75,17 @@ export const submitApplication = asyncHandler(async (req, res) => {
     throw forbidden('Invalid application documents')
   const application = await ExhibitorApplication.create({
     expoId: req.body.expoId,
-    companyDetails: req.body.companyDetails,
-    productsDescription: req.body.productsDescription,
+    companyDetails: useCompanyProfile ? {
+      source: 'companyProfile',
+      companyName: profile.companyName,
+      industry: profile.industry,
+      website: profile.website || '',
+      contactEmail: profile.contactEmail || '',
+      contactPhone: profile.contactPhone || '',
+      address: profile.address?.toObject ? profile.address.toObject() : profile.address || {},
+      logoUrl: profile.companyLogoUrl || '',
+    } : req.body.companyDetails,
+    productsDescription: useCompanyProfile ? profile.description || '' : req.body.productsDescription,
     documents,
     exhibitorId: profile._id,
     statusHistory: [{ status: 'pending', changedBy: req.auth.userId }],

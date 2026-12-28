@@ -774,6 +774,11 @@
 }
 .application-logo-upload__body small { color: var(--text-muted); }
 .application-logo-upload__placeholder { display: grid; place-items: center; color: var(--accent); }
+.application-profile-review { max-width: 900px; }
+.application-profile-review__description { margin-top: 24px; line-height: 1.6; }
+.application-profile-review__description p, .application-profile-review__note { color: var(--text-muted); }
+.application-profile-review__note { margin: 24px 0; }
+.application-profile-review__actions { display: flex; flex-wrap: wrap; gap: 12px; }
 @media (max-width: 520px) { .application-logo-upload__body { align-items: flex-start; flex-direction: column; } }
 .notification-layout > main > article { grid-template-columns: minmax(0, 1fr) auto; align-items: start; cursor: default; }
 .notification-open { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 13px; align-items: start; min-width: 0; color: inherit; text-decoration: none; }

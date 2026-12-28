@@ -20,7 +20,7 @@ const exhibitorApplicationSchema = new mongoose.Schema(
       index: true,
     },
     companyDetails: { type: mongoose.Schema.Types.Mixed, required: true },
-    productsDescription: { type: String, required: true, maxlength: 5000 },
+    productsDescription: { type: String, default: '', maxlength: 5000 },
     documents: [{ type: mongoose.Schema.Types.ObjectId, ref: 'UploadedFile' }],
     status: {
       type: String,

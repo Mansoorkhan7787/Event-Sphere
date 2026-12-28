@@ -1,7 +1,7 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bookmark, Building2, CalendarDays, Check, Clock3, FileText, MapPin, Package, Users, XCircle } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { LiveFloorPlan, SessionEditor } from './LivePlanning'
 import { env } from '../../config/env'
 import { toast } from 'sonner'
@@ -227,6 +227,7 @@ export function ApplicationDetailPage({ exhibitorView = false }) {
             <div><dt>Industry</dt><dd>{details.industry || 'Not supplied'}</dd></div>
             <div><dt>Website</dt><dd>{details.website || 'Not supplied'}</dd></div>
             <div><dt>Contact email</dt><dd>{details.contactEmail || 'Not supplied'}</dd></div>
+            {details.source === 'companyProfile' && <><div><dt>Contact phone</dt><dd>{details.contactPhone || 'Not supplied'}</dd></div><div><dt>Address</dt><dd>{[details.address?.line1, details.address?.line2, details.address?.city, details.address?.country, details.address?.postalCode].filter(Boolean).join(', ') || 'Not supplied'}</dd></div></>}
           </dl>
           {!exhibitorView && application.status === 'pending' && (
             <label className="application-details__reason"><span>Reason for rejection (optional)</span><textarea value={reason} onChange={(event) => setReason(event.target.value)} maxLength={2000} /></label>
@@ -238,7 +239,7 @@ export function ApplicationDetailPage({ exhibitorView = false }) {
         <section className="panel application-details__card" aria-labelledby="participation-heading">
           <div className="application-details__heading">
             <span className="application-details__icon"><Package size={20} /></span>
-            <div><h2 id="participation-heading">Products and participation</h2><p>What the exhibitor plans to showcase.</p></div>
+            <div><h2 id="participation-heading">{details.source === 'companyProfile' ? 'Company description' : 'Products and participation'}</h2><p>{details.source === 'companyProfile' ? 'Description saved with the company profile.' : 'What the exhibitor plans to showcase.'}</p></div>
           </div>
           <p className="application-details__description">{application.productsDescription || 'No description supplied.'}</p>
         </section>
@@ -269,128 +270,48 @@ export function ExhibitorApplicationForm() {
     queryFn: () => apiClient.get('/applications', { params: { expoId: eventId, limit: 1 } }),
     refetchOnMount: 'always',
   })
-  const [logo, setLogo] = useState(null)
-  const [logoPreview, setLogoPreview] = useState('')
-  useEffect(() => () => { if (logoPreview) URL.revokeObjectURL(logoPreview) }, [logoPreview])
+  const profileQuery = useQuery({
+    queryKey: ['company-profile', userId],
+    queryFn: () => apiClient.get('/profile/me'),
+    enabled: !existing.isLoading && !existing.isError && !existing.data?.data?.length,
+    refetchOnMount: 'always',
+  })
+  const expoQuery = useQuery({ queryKey: ['event', eventId], queryFn: () => eventService.getById(eventId) })
   const submit = useMutation({
-    mutationFn: async (form) => {
-      const formData = new FormData(form)
-      const values = Object.fromEntries(formData)
-      const logoFile = logo
-      if (logoFile?.size && (!['image/png', 'image/jpeg', 'image/webp'].includes(logoFile.type) || !/\.(png|jpe?g|webp)$/i.test(logoFile.name)))
-        throw new Error('Company logo must be a PNG, JPG, JPEG or WebP image.')
-      if (logoFile?.size > 5 * 1024 * 1024) throw new Error('Company logo must be 5 MB or smaller.')
-      const files = formData.getAll('documents').filter((file) => file.size)
-      if (files.length > 10) throw new Error('Please select no more than 10 PDF documents.')
-      if (files.some((file) => file.type !== 'application/pdf' || !file.name.toLowerCase().endsWith('.pdf'))) throw new Error('Supporting documents must be PDF files.')
-      const currentProfile = await apiClient.get('/profile/me')
-      if (!currentProfile.data)
-        await apiClient.put('/profile/me', {
-          companyName: values.companyName,
-          industry: values.industry,
-          contactEmail: values.contactEmail,
-          website: values.website,
-        })
-      let logoUrl = ''
-      if (logoFile?.size) {
-        const upload = new FormData()
-        upload.append('category', 'companyLogo')
-        upload.append('file', logoFile)
-        logoUrl = (await apiClient.post('/uploads', upload)).data.url
-      }
-      const documents = []
-      for (const file of files) {
-        const data = new FormData()
-        data.append('category', 'applicationDocument')
-        data.append('file', file)
-        const uploaded = await apiClient.post('/uploads', data)
-        documents.push(uploaded.data.id)
-      }
-      return applicationService.create({
-        expoId: eventId,
-        companyDetails: {
-          companyName: values.companyName,
-          industry: values.industry,
-          website: values.website,
-          contactEmail: values.contactEmail,
-          ...(logoUrl ? { logoUrl } : {}),
-        },
-        productsDescription: values.productsDescription,
-        documents,
-      })
-    },
-    onSuccess: () => {
-      toast.success('Application submitted')
-      navigate('/exhibitor/applications')
-    },
+    mutationFn: () => applicationService.create({ expoId: eventId, useCompanyProfile: true }),
+    onSuccess: () => { toast.success('Application submitted for review'); navigate('/exhibitor/applications') },
     onError: (error) => { toast.error(error.message); existing.refetch() },
   })
   if (existing.isLoading || existing.isFetching) return <div className="route-loader" role="status">Checking your application…</div>
   if (existing.isError) return <EmptyState title="Unable to check your application" description="Please try again before applying." action={<Button onClick={() => existing.refetch()}>Try again</Button>} />
-  if (existing.data?.data?.length) return <EmptyState title="Application already submitted" description="You have already applied for this expo. You can review the application and its status." action={<Link className="button button--primary" to={`/exhibitor/applications/${existing.data.data[0].id}`}>View application</Link>} />
+  if (existing.data?.data?.length) return <EmptyState title="Application already submitted" description="You have already applied for this expo. You can review the application and its status." action={<Link className="button button--primary" to={'/exhibitor/applications/' + existing.data.data[0].id}>View application</Link>} />
+  if (profileQuery.isLoading) return <div className="route-loader" role="status">Loading your company profile…</div>
+  if (profileQuery.isError) return <EmptyState title="Unable to load your company profile" description="Please try again before applying." action={<Button onClick={() => profileQuery.refetch()}>Try again</Button>} />
+  const profile = profileQuery.data?.data
+  if (!profile?.companyName?.trim() || !profile?.industry?.trim()) return <EmptyState title="Complete your company profile" description="Add your company name and industry before applying. Your saved company information will be sent to the organizer." action={<Link className="button button--primary" to="/exhibitor/company-profile">Go to company profile</Link>} />
+  const expo = expoQuery.data?.data
   return (
-    <div className="dashboard-page">
-      <PageHeader
-        eyebrow="Exhibitor application"
-        title="Apply for this expo"
-        description="Your application is submitted directly to the organizer."
-      />
-      <form
-        className="management-form management-form--single exhibitor-application-form"
-        onSubmit={(e) => {
-          e.preventDefault()
-          submit.mutate(e.currentTarget)
-        }}
-      >
-        <section className="form-section">
-          <div>
-            <span>01</span>
-            <h2>Company and participation</h2>
-          </div>
-          <div>
-            <div className="field-row">
-              <label>
-                <span>Company name</span>
-                <input name="companyName" required />
-              </label>
-              <label>
-                <span>Industry</span>
-                <input name="industry" required />
-              </label>
-            </div>
-            <div className="field-row">
-              <label>
-                <span>Website</span>
-                <input name="website" type="url" />
-              </label>
-              <label>
-                <span>Contact email</span>
-                <input name="contactEmail" type="email" required />
-              </label>
-            </div>
-            <label className="application-logo-upload">
-              <span>Company logo or image <small>(optional)</small></span>
-              <span className="application-logo-upload__body">
-                {logoPreview ? <img src={logoPreview} alt="Company logo preview" /> : <span className="application-logo-upload__placeholder"><Building2 size={24} aria-hidden="true" /></span>}
-                <span><input name="companyLogo" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" onChange={(event) => { const file = event.target.files?.[0] || null; setLogo(file); setLogoPreview(file ? URL.createObjectURL(file) : '') }} /><small>PNG, JPG, JPEG or WebP, up to 5 MB.</small></span>
-              </span>
-            </label>
-            <label>
-              <span>Products and participation</span>
-              <textarea name="productsDescription" rows="6" required />
-            </label>
-            <label>
-              <span>Supporting documents (PDF, up to 10 files)</span>
-              <input name="documents" type="file" accept="application/pdf" multiple />
-            </label>
-          </div>
-        </section>
-        <footer className="form-actions">
-          <Button type="submit" loading={submit.isPending}>
-            Submit application
-          </Button>
-        </footer>
-      </form>
+    <div className="dashboard-page application-detail-page">
+      <PageHeader eyebrow="Exhibitor application" title="Apply for this expo" description={expo?.title ? 'Your application for ' + expo.title : 'Review your saved company profile before applying.'} />
+      <section className="panel application-details__card application-profile-review" aria-labelledby="application-profile-heading">
+        <div className="application-details__heading">
+          <span className="application-details__icon"><Building2 size={20} aria-hidden="true" /></span>
+          <div><h2 id="application-profile-heading">Your company profile</h2><p>The organizer will receive a copy of these details for review.</p></div>
+        </div>
+        {profile.companyLogoUrl && <div className="application-details__logo"><img src={mediaUrl(profile.companyLogoUrl)} alt={profile.companyName + ' logo'} /><div><strong>{profile.companyName}</strong><p>Company logo</p></div></div>}
+        <dl className="application-details__grid">
+          <div><dt>Company</dt><dd>{profile.companyName}</dd></div>
+          <div><dt>Industry</dt><dd>{profile.industry}</dd></div>
+          <div><dt>Website</dt><dd>{profile.website || 'Not provided'}</dd></div>
+          <div><dt>Contact email</dt><dd>{profile.contactEmail || 'Not provided'}</dd></div>
+          <div><dt>Contact phone</dt><dd>{profile.contactPhone || 'Not provided'}</dd></div>
+          <div><dt>Address</dt><dd>{[profile.address?.line1, profile.address?.line2, profile.address?.city, profile.address?.country, profile.address?.postalCode].filter(Boolean).join(', ') || 'Not provided'}</dd></div>
+        </dl>
+        <div className="application-profile-review__description"><strong>Company description</strong><p>{profile.description || 'No description provided.'}</p></div>
+        <p className="application-profile-review__note">Your profile contact details will be shared with the organizer for this application.</p>
+        <div className="application-profile-review__actions"><Link className="button button--secondary" to="/exhibitor/company-profile">Edit company profile</Link><Button loading={submit.isPending} disabled={submit.isPending || expoQuery.isLoading || expoQuery.isError || !expo} onClick={() => submit.mutate()}>Submit application</Button></div>
+        {expoQuery.isError && <p role="alert">Unable to load this expo. <button type="button" onClick={() => expoQuery.refetch()}>Try again</button></p>}
+      </section>
     </div>
   )
 }
