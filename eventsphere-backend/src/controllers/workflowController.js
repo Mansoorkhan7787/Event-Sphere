@@ -48,7 +48,7 @@ export const submitApplication = asyncHandler(async (req, res) => {
   const profile = await profileFor(req.auth.userId)
   const expo = await Expo.findOne({ _id: req.body.expoId, status: { $in: ['published', 'ongoing'] } })
   if (!expo) throw notFound('Published expo')
-  if (expo.applicationDeadline && expo.applicationDeadline < new Date())
+  if (expo.applicationDeadline && expo.applicationDeadline < historyCutoff())
     throw conflict('The application deadline has passed', 'APPLICATION_CLOSED')
   const documents = req.body.documents || []
   if (!Array.isArray(documents) || documents.length > 10)
@@ -314,7 +314,7 @@ export const registerForExpo = asyncHandler(async (req, res) => {
       status: { $in: ['published', 'ongoing'] },
       endDate: { $gte: historyCutoff() },
       $expr: { $lt: ['$registrationCount', '$maxAttendees'] },
-      $or: [{ registrationDeadline: null }, { registrationDeadline: { $gte: new Date() } }],
+      $or: [{ registrationDeadline: null }, { registrationDeadline: { $gte: historyCutoff() } }],
     },
     { $inc: { registrationCount: 1 } },
     { new: true },

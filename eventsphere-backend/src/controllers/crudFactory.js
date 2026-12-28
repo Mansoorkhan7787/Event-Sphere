@@ -13,6 +13,7 @@ import { ExhibitorProfile } from '../models/ExhibitorProfile.js'
 import { resourceSearch } from '../utils/resourceSearch.js'
 import { scheduledExpoStatus } from '../services/expoStatusService.js'
 import { withVenueScheduleLock } from '../services/expoVenueSchedule.js'
+import { historyCutoff } from '../utils/eventDates.js'
 
 const publicProfile = (item, req, Model) => {
   if (
@@ -59,6 +60,17 @@ async function validateTiming(Model, input, id) {
   )
     throw badRequest('End date or time must be after the start')
   if (Model.modelName === 'Expo') {
+    let today
+    try { today = historyCutoff(new Date(), input.timeZone || existing?.timeZone || undefined) }
+    catch { throw badRequest('Enter a valid event time zone.') }
+    for (const key of ['startDate', 'endDate', 'registrationDeadline', 'applicationDeadline']) {
+      const value = input[key]
+      if (!value) continue
+      const selected = new Date(value)
+      if (Number.isNaN(selected.getTime())) throw badRequest('Enter a valid date.')
+      const unchanged = existing?.[key] && selected.getTime() === new Date(existing[key]).getTime()
+      if (!unchanged && selected < today) throw badRequest('You cannot select a date before the current date.', 'PAST_EXPO_DATE')
+    }
     for (const key of ['registrationDeadline', 'applicationDeadline']) {
       const deadline = input[key] === undefined ? existing?.[key] : input[key]
       if (

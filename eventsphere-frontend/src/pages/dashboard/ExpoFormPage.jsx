@@ -6,6 +6,12 @@ import { Button, EmptyState, PageHeader } from '../../components/ui'
 import { eventService } from '../../services'
 
 const dateValue = (value) => (value ? new Date(value).toISOString().slice(0, 10) : '')
+const todayInZone = (timeZone = 'Asia/Karachi') => {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
+  const part = (name) => parts.find((item) => item.type === name).value
+  return `${part('year')}-${part('month')}-${part('day')}`
+}
+const pastDateMessage = 'You cannot select a date before the current date.'
 
 export function ExpoFormPage({ edit = false }) {
   const { eventId } = useParams()
@@ -18,6 +24,13 @@ export function ExpoFormPage({ edit = false }) {
     enabled: edit,
   })
   const event = query.data?.data
+  const today = todayInZone(event?.timeZone || 'Asia/Karachi')
+  const minDate = (value) => edit && dateValue(value) && dateValue(value) < today ? dateValue(value) : today
+  const dateInputProps = (value) => ({
+    min: minDate(value),
+    onInvalid: (e) => { if (e.currentTarget.validity.rangeUnderflow) e.currentTarget.setCustomValidity(pastDateMessage) },
+    onInput: (e) => e.currentTarget.setCustomValidity(''),
+  })
   const save = useMutation({
     mutationFn: (payload) =>
       edit ? eventService.update(eventId, payload) : eventService.create(payload),
@@ -74,6 +87,12 @@ export function ExpoFormPage({ edit = false }) {
       )
       return
     }
+    if (['startDate', 'endDate', 'registrationDeadline', 'applicationDeadline'].some((field) =>
+      values[field] && values[field] < today && (!edit || values[field] !== dateValue(event?.[field]))
+    )) {
+      setFormError(pastDateMessage)
+      return
+    }
     if (values.endDate < values.startDate) {
       setFormError('The end date must be on or after the start date.')
       return
@@ -97,8 +116,7 @@ export function ExpoFormPage({ edit = false }) {
       slug,
       maxAttendees: Number(values.maxAttendees),
     }
-    delete payload.publishExpo
-    if (event?.status !== 'cancelled') payload.status = values.publishExpo ? 'published' : 'draft'
+    if (!edit || event?.status === 'draft') payload.status = 'published'
     // An empty HTML date field cannot be cast as a MongoDB date.
     payload.applicationDeadline = values.applicationDeadline || null
     payload.registrationDeadline = values.registrationDeadline || null
@@ -201,6 +219,7 @@ export function ExpoFormPage({ edit = false }) {
                   <input
                     name="startDate"
                     type="date"
+                    {...dateInputProps(event?.startDate)}
                     required
                     defaultValue={dateValue(event?.startDate)}
                   />
@@ -210,6 +229,7 @@ export function ExpoFormPage({ edit = false }) {
                   <input
                     name="endDate"
                     type="date"
+                    {...dateInputProps(event?.endDate)}
                     required
                     defaultValue={dateValue(event?.endDate)}
                   />
@@ -256,21 +276,14 @@ export function ExpoFormPage({ edit = false }) {
                   />
                 </label>
               </div>
-              {event?.status === 'cancelled' ? (
-                <p>This expo is cancelled.</p>
-              ) : (
-                <label className="checkbox-label">
-                  <input name="publishExpo" type="checkbox" defaultChecked={edit && event?.status !== 'draft'} />
-                  <span>Make this expo visible to visitors</span>
-                </label>
-              )}
-              <p>Published expo status updates automatically from its dates and times.</p>
+              <p>Expo status updates automatically from its dates and times.</p>
               <div className="field-row">
                 <label>
                   <span>Registration deadline</span>
                   <input
                     name="registrationDeadline"
                     type="date"
+                    {...dateInputProps(event?.registrationDeadline)}
                     defaultValue={dateValue(event?.registrationDeadline)}
                   />
                 </label>
@@ -279,6 +292,7 @@ export function ExpoFormPage({ edit = false }) {
                   <input
                     name="applicationDeadline"
                     type="date"
+                    {...dateInputProps(event?.applicationDeadline)}
                     defaultValue={dateValue(event?.applicationDeadline)}
                   />
                 </label>
@@ -305,7 +319,7 @@ export function ExpoFormPage({ edit = false }) {
           <ol>
             <li>
               <strong>Enter the details</strong>
-              <p>Add a title, venue and dates. Save as a draft while you plan.</p>
+              <p>Add a title, venue and dates to publish your expo.</p>
             </li>
             <li>
               <strong>Build your floor plan</strong>
@@ -317,7 +331,7 @@ export function ExpoFormPage({ edit = false }) {
             </li>
             <li>
               <strong>Publish your expo</strong>
-              <p>When ready, make the expo visible to visitors. Its status updates automatically.</p>
+              <p>New expos are visible to visitors and their status updates automatically.</p>
             </li>
           </ol>
           <p className="expo-editor__note">Fields marked * are required.</p>

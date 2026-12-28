@@ -96,6 +96,9 @@ suite('event participation workflow', () => {
       expect(result.status).toBe(201)
       userIds.push(result.body.data.user.id)
     }
+    const pastDate = await organizer.post('/api/v1/events').send({ title: 'Past date test', slug: `past-${id}`, description: 'Test event', category: 'Technology', venue: 'Past Hall', city: 'Karachi', startDate: '2001-01-01', endDate: '2030-01-11', status: 'draft' })
+    expect(pastDate.status).toBe(400)
+    expect(pastDate.body.code).toBe('PAST_EXPO_DATE')
     const event = await organizer.post('/api/v1/events').send({
       organizerId: admin.id,
       title: 'Test Expo',
@@ -111,6 +114,11 @@ suite('event participation workflow', () => {
     })
     expect(event.status).toBe(201)
     expoId = event.body.data.id
+    for (const field of ['registrationDeadline', 'applicationDeadline']) {
+      const pastDeadline = await organizer.patch(`/api/v1/events/${expoId}`).send({ [field]: '2001-01-01' })
+      expect(pastDeadline.status).toBe(400)
+      expect(pastDeadline.body.code).toBe('PAST_EXPO_DATE')
+    }
     const duplicateVenue = await organizer.post('/api/v1/events').send({
       title: 'Conflicting Expo', slug: `conflict-${id}`, description: 'Test event',
       category: 'Technology', venue: ' HALL ', city: 'karachi',

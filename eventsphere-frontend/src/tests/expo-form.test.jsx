@@ -49,16 +49,24 @@ describe('expo creation', () => {
       expect.objectContaining({
         title: 'Sample Technology Expo',
         slug: 'sample-technology-expo',
-        status: 'draft',
+        status: 'published',
         maxAttendees: 1000,
         registrationDeadline: null,
       }),
     )
   })
-  it('offers public visibility without a manual status selector', () => {
+  it('does not show a visibility checkbox or manual status selector', () => {
     renderForm()
-    expect(screen.getByRole('checkbox', { name: 'Make this expo visible to visitors' })).not.toBeChecked()
+    expect(screen.queryByRole('checkbox', { name: 'Make this expo visible to visitors' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Status')).not.toBeInTheDocument()
+  })
+  it('rejects a registration deadline before today', async () => {
+    renderForm()
+    const deadline = screen.getByLabelText('Registration deadline')
+    fireEvent.change(deadline, { target: { value: '2000-01-01' } })
+    fireEvent.invalid(deadline)
+    expect(deadline.validity.valid).toBe(false)
+    expect(deadline.validationMessage).toBe('You cannot select a date before the current date.')
   })
   it('shows the venue scheduling conflict returned by the server', async () => {
     const message = 'An Expo is already scheduled at this venue during the selected date and time. Please select another time or venue.'
