@@ -639,8 +639,37 @@
 .application-booth-assignment form { display: flex; align-items: end; gap: 12px; margin-bottom: 16px; }
 .application-booth-assignment label { display: grid; gap: 7px; flex: 1; max-width: 420px; font-weight: 600; }
 .application-booth-assignment > a { font-size: 13px; font-weight: 600; }
+.application-detail-page > .back-link { display: inline-flex; margin-bottom: 18px; }
+.application-details { display: grid; gap: 16px; }
+.application-details__card { min-width: 0; padding: 24px; }
+.application-details__heading { display: flex; align-items: center; gap: 13px; min-width: 0; }
+.application-details__heading > div { min-width: 0; flex: 1; }
+.application-details__heading h2 { margin: 0; font-size: 17px; line-height: 1.4; }
+.application-details__heading p { margin: 3px 0 0; color: var(--text-muted); font-size: 13px; line-height: 1.45; }
+.application-details__icon { display: grid; flex: 0 0 42px; width: 42px; height: 42px; place-items: center; border-radius: 12px; background: #d2f7fb; color: #087b98; }
+.application-details__expo-link { display: inline-block; margin-top: 18px; font-size: 13px; font-weight: 600; }
+.application-details__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 20px 0 0; }
+.application-details__grid > div { min-width: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.application-details__grid dt { color: var(--text-muted); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.application-details__grid dd { margin: 6px 0 0; font-size: 14px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.application-details__description { margin: 20px 0 0; color: var(--text-muted); font-size: 14px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.application-details__documents { display: grid; gap: 8px; padding: 0; margin: 20px 0 0; list-style: none; }
+.application-details__documents li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 13px 15px; border: 1px solid var(--border); border-radius: 10px; }
+.application-details__documents li svg { flex: 0 0 auto; color: var(--accent); }
+.application-details__documents li > span { flex: 1; font-size: 13px; font-weight: 600; }
+.application-details__documents a { font-size: 13px; font-weight: 600; }
+.application-details__reason { display: grid; gap: 8px; margin-top: 20px; font-size: 13px; font-weight: 600; }
+.application-details__reason textarea { width: 100%; min-height: 90px; }
+.application-details__rejection { margin-top: 20px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; }
+.application-details__rejection p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .floorplan-booth-form h2 { margin: 0 0 4px; }
 @media (max-width: 520px) {
+  .application-details__card { padding: 18px; }
+  .application-details__grid { grid-template-columns: 1fr; }
+  .application-details__heading { flex-wrap: wrap; }
+  .application-details__heading > div { flex: 1 1 calc(100% - 55px); }
+  .application-details__heading > .status { margin-left: 55px; }
+  .application-details__documents li { flex-wrap: wrap; }
   .application-booth-assignment { padding: 18px; }
   .application-booth-assignment form { align-items: stretch; flex-direction: column; }
   .floorplan-list__heading { flex-wrap: wrap; padding: 17px; }

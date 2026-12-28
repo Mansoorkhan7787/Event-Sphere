@@ -35,6 +35,15 @@ describe('application decisions', () => {
     expect(await screen.findByRole('link', { name: 'Choose a booth' })).toHaveAttribute('href', '/exhibitor/events/expo-1/booths')
   })
 
+  it('shows company details, products and supporting documents in separate sections', async () => {
+    vi.spyOn(applicationService, 'getById').mockResolvedValue({ data: { id: 'app-1', expoId: 'expo-1', status: 'approved', companyDetails: { companyName: 'Demo Company', industry: 'Education', website: 'https://example.test', contactEmail: 'demo@example.test' }, productsDescription: 'Learning tools', documents: ['document-1'] } })
+    renderApplication(true)
+    expect(await screen.findByRole('heading', { name: 'Company information' })).toBeInTheDocument()
+    expect(screen.getByText('demo@example.test')).toBeInTheDocument()
+    expect(screen.getByText('Learning tools')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open document 1' })).toHaveAttribute('href', expect.stringContaining('/uploads/document-1'))
+  })
+
   it('lets an admin assign an available booth to an approved application', async () => {
     vi.spyOn(applicationService, 'getById').mockResolvedValue({ data: { id: 'app-1', expoId: 'expo-1', exhibitorId: 'ex-1', status: 'approved', companyDetails: { companyName: 'Demo' } } })
     vi.spyOn(boothService, 'getByEvent').mockResolvedValue({ data: [{ id: 'booth-1', boothNumber: 'A1', category: 'Standard', status: 'available' }] })

@@ -1,5 +1,5 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bookmark, CalendarDays, Check, Clock3, MapPin, Users, XCircle } from 'lucide-react'
+import { Bookmark, Building2, CalendarDays, Check, Clock3, FileText, MapPin, Package, Users, XCircle } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useState } from 'react'
 import { LiveFloorPlan, SessionEditor } from './LivePlanning'
@@ -156,7 +156,8 @@ export function ApplicationDetailPage({ exhibitorView = false }) {
     return <EmptyState title="Application not found" description="This record is unavailable." />
   const details = application.companyDetails || {}
   return (
-    <div className="dashboard-page">
+    <div className="dashboard-page application-detail-page">
+      <Link className="back-link" to={exhibitorView ? '/exhibitor/applications' : application.expoId ? `/admin/applications?expoId=${encodeURIComponent(application.expoId)}` : '/admin/applications'}>← Back to applications</Link>
       <PageHeader
         eyebrow="Application detail"
         title={details.companyName || 'Exhibitor application'}
@@ -195,58 +196,50 @@ export function ApplicationDetailPage({ exhibitorView = false }) {
           <Link to={`/admin/events/${application.expoId}/floor-plan`}>View floor plan</Link>
         </section>
       )}
-      <section className="panel detail-sections">
-        <div className="detail-section__heading">
-          <h2>Company information</h2>
-          <StatusBadge status={application.status} />
-        </div>
-        {!exhibitorView && application.expoId && (
-          <p><Link to={`/admin/events/${application.expoId}`}>View the expo and its floor plan</Link></p>
-        )}
-        {!exhibitorView && application.status === 'pending' && (
-          <label className="field">
-            <span>Reason for rejection (optional)</span>
-            <textarea value={reason} onChange={(event) => setReason(event.target.value)} maxLength={2000} />
-          </label>
-        )}
-        {application.status === 'rejected' && application.rejectionReason && (
-          <p>Reason: {application.rejectionReason}</p>
-        )}
-        <dl className="detail-list">
-          <div>
-            <dt>Company</dt>
-            <dd>{details.companyName || 'Not supplied'}</dd>
+      <div className="application-details">
+        <section className="panel application-details__card" aria-labelledby="company-info-heading">
+          <div className="application-details__heading">
+            <span className="application-details__icon"><Building2 size={20} /></span>
+            <div><h2 id="company-info-heading">Company information</h2><p>Details supplied by the exhibitor.</p></div>
+            <StatusBadge status={application.status} />
           </div>
-          <div>
-            <dt>Industry</dt>
-            <dd>{details.industry || 'Not supplied'}</dd>
+          {!exhibitorView && application.expoId && (
+            <Link className="application-details__expo-link" to={`/admin/events/${application.expoId}`}>View the expo and its floor plan →</Link>
+          )}
+          <dl className="application-details__grid">
+            <div><dt>Company</dt><dd>{details.companyName || 'Not supplied'}</dd></div>
+            <div><dt>Industry</dt><dd>{details.industry || 'Not supplied'}</dd></div>
+            <div><dt>Website</dt><dd>{details.website || 'Not supplied'}</dd></div>
+            <div><dt>Contact email</dt><dd>{details.contactEmail || 'Not supplied'}</dd></div>
+          </dl>
+          {!exhibitorView && application.status === 'pending' && (
+            <label className="application-details__reason"><span>Reason for rejection (optional)</span><textarea value={reason} onChange={(event) => setReason(event.target.value)} maxLength={2000} /></label>
+          )}
+          {application.status === 'rejected' && application.rejectionReason && (
+            <div className="application-details__rejection"><strong>Reason for rejection</strong><p>{application.rejectionReason}</p></div>
+          )}
+        </section>
+        <section className="panel application-details__card" aria-labelledby="participation-heading">
+          <div className="application-details__heading">
+            <span className="application-details__icon"><Package size={20} /></span>
+            <div><h2 id="participation-heading">Products and participation</h2><p>What the exhibitor plans to showcase.</p></div>
           </div>
-          <div>
-            <dt>Website</dt>
-            <dd>{details.website || 'Not supplied'}</dd>
+          <p className="application-details__description">{application.productsDescription || 'No description supplied.'}</p>
+        </section>
+        <section className="panel application-details__card" aria-labelledby="documents-heading">
+          <div className="application-details__heading">
+            <span className="application-details__icon"><FileText size={20} /></span>
+            <div><h2 id="documents-heading">Supporting documents</h2><p>Files submitted with this application.</p></div>
           </div>
-          <div>
-            <dt>Contact</dt>
-            <dd>{details.contactEmail || 'Not supplied'}</dd>
-          </div>
-        </dl>
-        <h2>Products and participation</h2>
-        <p>{application.productsDescription}</p>
-        <h2>Supporting documents</h2>
-        {application.documents?.length ? (
-          <ul>
-            {application.documents.map((id, index) => (
-              <li key={id}>
-                <a href={`${env.apiBaseUrl}/uploads/${id}`} target="_blank" rel="noreferrer">
-                  Open document {index + 1}
-                </a>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p>No documents supplied.</p>
-        )}
-      </section>
+          {application.documents?.length ? (
+            <ul className="application-details__documents">
+              {application.documents.map((id, index) => (
+                <li key={id}><FileText size={18} aria-hidden="true" /><span>Document {index + 1}</span><a href={`${env.apiBaseUrl}/uploads/${id}`} target="_blank" rel="noreferrer">Open document {index + 1} <span aria-hidden="true">↗</span></a></li>
+              ))}
+            </ul>
+          ) : <p className="application-details__description">No documents supplied.</p>}
+        </section>
+      </div>
     </div>
   )
 }
