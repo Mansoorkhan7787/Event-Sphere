@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { RegisterPage } from '../pages/auth/LiveAuthPages'
+import { LoginPage, RegisterPage } from '../pages/auth/LiveAuthPages'
 import { useAppStore } from '../stores/useAppStore'
 
 const originalRegister = useAppStore.getState().registerAccount
@@ -26,7 +26,7 @@ async function completeForm(user, password = 'ValidPass123') {
   await user.type(screen.getByLabelText('Email address'), 'person@example.com')
   await user.type(screen.getByLabelText('Password', { exact: true }), password)
   await user.type(screen.getByLabelText('Confirm password'), password)
-  await user.click(screen.getByRole('checkbox'))
+  await user.click(screen.getByRole('checkbox', { name: /I agree/i }))
 }
 
 describe('live registration', () => {
@@ -37,22 +37,41 @@ describe('live registration', () => {
     await user.click(screen.getByRole('button', { name: 'Create account' }))
     expect(await screen.findByText('Enter at least 3 characters.')).toBeInTheDocument()
   })
-  it('shows and hides each password independently without losing its value', async () => {
+  it('shows and hides both passwords with one checkbox without losing values', async () => {
     const user = userEvent.setup()
     renderRegistration()
     const password = screen.getByLabelText('Password', { exact: true })
     const confirmation = screen.getByLabelText('Confirm password', { exact: true })
     await user.type(password, 'ValidPass123')
     await user.type(confirmation, 'ValidPass123')
-    await user.click(screen.getByRole('button', { name: 'Show password' }))
+    const toggle = screen.getByRole('checkbox', { name: 'Show passwords' })
+    await user.click(toggle)
     expect(password).toHaveAttribute('type', 'text')
-    expect(confirmation).toHaveAttribute('type', 'password')
-    await user.click(screen.getByRole('button', { name: 'Show confirm password' }))
     expect(confirmation).toHaveAttribute('type', 'text')
-    await user.click(screen.getByRole('button', { name: 'Hide password' }))
+    await user.click(toggle)
     expect(password).toHaveAttribute('type', 'password')
+    expect(confirmation).toHaveAttribute('type', 'password')
     expect(password).toHaveValue('ValidPass123')
     expect(confirmation).toHaveValue('ValidPass123')
+  })
+  it('hides password requirements until the password is invalid', async () => {
+    const user = userEvent.setup()
+    renderRegistration()
+    expect(screen.queryByText(/Use 8–128 characters/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+    expect(await screen.findByText(/Use 8–128 characters/)).toBeInTheDocument()
+  })
+  it('toggles login password visibility with a checkbox', async () => {
+    const user = userEvent.setup()
+    render(<MemoryRouter><LoginPage /></MemoryRouter>)
+    const password = screen.getByLabelText('Password', { exact: true })
+    await user.type(password, 'MyPassword123')
+    const toggle = screen.getByRole('checkbox', { name: 'Show password' })
+    await user.click(toggle)
+    expect(password).toHaveAttribute('type', 'text')
+    await user.click(toggle)
+    expect(password).toHaveAttribute('type', 'password')
+    expect(password).toHaveValue('MyPassword123')
   })
   it('explains a password rejected by the backend policy before submitting', async () => {
     const register = vi.fn()

@@ -963,7 +963,7 @@ select:focus {
 .password-field > div {
   position: relative;
 }
-.password-field input {
+.password-field > div input {
   padding-right: 44px;
 }
 .password-field button {

@@ -27,13 +27,14 @@ const registerSchema = z
     message: 'Passwords do not match.',
   })
 
-function PasswordField({ label, error, registration, placeholder = 'Enter your password' }) {
+function PasswordField({ label, error, registration, visible, placeholder = 'Enter your password' }) {
   const [show, setShow] = useState(false)
   return (
     <label className="password-field">
       <span>{label}</span>
       <div>
-        <input type={show ? 'text' : 'password'} placeholder={placeholder} {...registration} />
+        <input type={(visible ?? show) ? 'text' : 'password'} placeholder={placeholder} {...registration} />
+        {visible === undefined && (
         <button
           type="button"
           onClick={() => setShow(!show)}
@@ -41,6 +42,7 @@ function PasswordField({ label, error, registration, placeholder = 'Enter your p
         >
           {show ? <EyeOff size={17} /> : <Eye size={17} />}
         </button>
+        )}
       </div>
       {error && <small className="field-error">{error}</small>}
     </label>
@@ -53,6 +55,7 @@ export function LoginPage() {
   const loginAs = useAppStore((state) => state.loginAs)
   const login = useAppStore((state) => state.login)
   const [loading, setLoading] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const {
     register,
     handleSubmit,
@@ -97,9 +100,11 @@ export function LoginPage() {
         </label>
         <PasswordField
           label="Password"
+          visible={showPassword}
           registration={register('password')}
           error={errors.password?.message}
         />
+        <label className="checkbox-label"><input type="checkbox" checked={showPassword} onChange={(event) => setShowPassword(event.target.checked)} /><span>Show password</span></label>
         <div className="form-between">
           <label className="checkbox-label">
             <input type="checkbox" /> <span>Remember this device</span>
@@ -136,6 +141,7 @@ export function LoginPage() {
 export function RegisterPage() {
   const registerAccount = useAppStore((state) => state.registerAccount)
   const [success, setSuccess] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const [passwordLength, setPasswordLength] = useState(0)
   const {
     register,
@@ -207,6 +213,7 @@ export function RegisterPage() {
         </fieldset>
         <PasswordField
           label="Password"
+          visible={showPassword}
           registration={register('password', {
             onChange: (event) => setPasswordLength(event.target.value.length),
           })}
@@ -225,9 +232,11 @@ export function RegisterPage() {
         </div>
         <PasswordField
           label="Confirm password"
+          visible={showPassword}
           registration={register('confirmPassword')}
           error={errors.confirmPassword?.message}
         />
+        <label className="checkbox-label"><input type="checkbox" checked={showPassword} onChange={(event) => setShowPassword(event.target.checked)} /><span>Show passwords</span></label>
         <label className="checkbox-label">
           <input type="checkbox" {...register('consent')} />
           <span>

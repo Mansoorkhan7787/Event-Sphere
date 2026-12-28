@@ -38,13 +38,15 @@ const registerSchema = z
     message: 'Passwords do not match.',
   })
 
-function Field({ label, error, type, ...props }) {
+function Field({ label, error, type, visible, ...props }) {
   const [showPassword, setShowPassword] = useState(false)
   const isPassword = type === 'password'
   return (
     <label className={isPassword ? 'password-field' : undefined}>
       <span>{label}</span>
-      {isPassword ? (
+      {isPassword && visible !== undefined ? (
+        <input {...props} type={visible ? 'text' : 'password'} />
+      ) : isPassword ? (
         <div>
           <input {...props} type={showPassword ? 'text' : 'password'} />
           <button
@@ -67,6 +69,7 @@ export function LoginPage() {
     navigate = useNavigate(),
     location = useLocation()
   const [loading, setLoading] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const {
     register,
     handleSubmit,
@@ -109,9 +112,14 @@ export function LoginPage() {
           label="Password"
           type="password"
           autoComplete="current-password"
+          visible={showPassword}
           error={errors.password}
           {...register('password')}
         />
+        <label className="checkbox-label">
+          <input type="checkbox" checked={showPassword} onChange={(event) => setShowPassword(event.target.checked)} />
+          <span>Show password</span>
+        </label>
         {errors.root && (
           <small className="field-error" role="alert">
             {errors.root.message}
@@ -136,6 +144,7 @@ export function RegisterPage() {
   const registerAccount = useAppStore((state) => state.registerAccount),
     navigate = useNavigate()
   const [loading, setLoading] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const {
     register,
     handleSubmit,
@@ -188,18 +197,23 @@ export function RegisterPage() {
           label="Password"
           type="password"
           autoComplete="new-password"
+          visible={showPassword}
           error={errors.password}
           {...register('password')}
         />
-        <small>
-          Use 8–128 characters, including an uppercase letter, a lowercase letter and a number.
-        </small>
+        {errors.password && <small className="field-error">Use 8–128 characters, including an uppercase letter, a lowercase letter and a number.</small>}
         <Field
           label="Confirm password"
           type="password"
+          autoComplete="new-password"
+          visible={showPassword}
           error={errors.confirmPassword}
           {...register('confirmPassword')}
         />
+        <label className="checkbox-label">
+          <input type="checkbox" checked={showPassword} onChange={(event) => setShowPassword(event.target.checked)} />
+          <span>Show passwords</span>
+        </label>
         <label className="checkbox-label">
           <input type="checkbox" {...register('consent')} />
           <span>
