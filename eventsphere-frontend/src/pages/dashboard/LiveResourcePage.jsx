@@ -244,6 +244,9 @@ function ResourcePageContents({ type, role = 'admin', selectedExpoId }) {
                 <div className="resource-list__primary">
                   <strong>{row.primary}</strong>
                   <small>{row.secondary}</small>
+                  {type === 'booths' && row.exhibitorName && (
+                    <small className="resource-list__exhibitor">Exhibitor: {row.exhibitorName}</small>
+                  )}
                 </div>
                 <span className="resource-list__context">{row.meta}</span>
                 <StatusBadge status={row.status} />

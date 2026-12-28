@@ -97,6 +97,7 @@ export const resourceRow = (type, item) => {
       id,
       primary: `Booth ${item.boothNumber}`,
       secondary: item.category,
+      exhibitorName: item.exhibitorName,
       meta: item.expoId,
       status: item.reservationStatus || item.status,
       reservationId: item.reservationId,

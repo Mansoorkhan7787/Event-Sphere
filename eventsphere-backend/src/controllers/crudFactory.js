@@ -119,6 +119,21 @@ export const crudController = (
       Model.countDocuments(filter),
     ])
     let records = data.map((item) => publicProfile(item, req, Model))
+    if (Model.modelName === 'Booth' && req.auth?.role === 'admin' && data.length) {
+      const exhibitorIds = data
+        .filter((booth) => booth.status === 'allocated' && booth.allocatedExhibitorId)
+        .map((booth) => booth.allocatedExhibitorId)
+      const profiles = exhibitorIds.length
+        ? await ExhibitorProfile.find({ _id: { $in: exhibitorIds } }).select('companyName')
+        : []
+      const names = new Map(profiles.map((profile) => [String(profile._id), profile.companyName]))
+      records = data.map((booth) => ({
+        ...booth.toJSON(),
+        exhibitorName: booth.status === 'allocated'
+          ? names.get(String(booth.allocatedExhibitorId)) || 'Exhibitor unavailable'
+          : null,
+      }))
+    }
     if (Model.modelName === 'EventRegistration' && data.length) {
       const expos = await Expo.find({ _id: { $in: data.map((item) => item.expoId) } }).select('title')
       const names = new Map(expos.map((expo) => [String(expo._id), expo.title]))

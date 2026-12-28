@@ -676,6 +676,11 @@
   color: var(--text-muted);
   font-size: 9px;
 }
+.resource-list__primary .resource-list__exhibitor {
+  color: var(--text-soft);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
 .resource-list__id {
   color: var(--text-muted);
   font-size: 9px;
