@@ -86,8 +86,8 @@ export const resourceRow = (type, item) => {
   if (type === 'registrations')
     return {
       id,
-      primary: item.registrationNumber,
-      secondary: 'Event registration',
+      primary: item.expoTitle || 'Event registration',
+      secondary: item.registrationNumber,
       meta: '',
       status: item.status,
       eventId: item.expoId,

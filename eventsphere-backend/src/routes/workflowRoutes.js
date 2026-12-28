@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { authenticate, authorize } from '../middleware/auth.js'
+import { downloadTicket } from '../controllers/ticketController.js'
 import {
   allocateBooth,
   analyticsReport,
@@ -52,6 +53,7 @@ workflowRoutes.post(
   authorize('attendee'),
   registerForExpo,
 )
+workflowRoutes.get('/registrations/events/:id/ticket', authenticate, authorize('attendee'), downloadTicket)
 workflowRoutes.delete(
   '/registrations/events/:id',
   authenticate,

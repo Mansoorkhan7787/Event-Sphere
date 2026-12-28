@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   CalendarDays,
+  Download,
   FilePlus2,
   PackageOpen,
   Plus,
@@ -65,6 +66,7 @@ function ResourcePageContents({ type, role = 'admin' }) {
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [page, setPage] = useState(1)
+  const [downloadingTicket, setDownloadingTicket] = useState(null)
   const [eyebrow, title, singular, , createPath] = config[type]
   const boothQuery = useQuery({
     queryKey: ['my-allocated-booths'],
@@ -144,6 +146,24 @@ function ResourcePageContents({ type, role = 'admin' }) {
             ? `/events/${row.eventId}`
             : null
   const canCreate = ['products', 'staff'].includes(type)
+  const downloadTicket = async (row) => {
+    setDownloadingTicket(row.id)
+    try {
+      const pdf = await apiClient.get(`/registrations/events/${row.id}/ticket`, { responseType: 'blob' })
+      const url = URL.createObjectURL(pdf)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `eventsphere-${row.secondary || 'ticket'}.pdf`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch {
+      toast.error('Unable to download this ticket. Check that your registration is active and try again.')
+    } finally {
+      setDownloadingTicket(null)
+    }
+  }
   return (
     <div className="dashboard-page">
       <PageHeader
@@ -218,6 +238,11 @@ function ResourcePageContents({ type, role = 'admin' }) {
                 <StatusBadge status={row.status} />
                 <span className="mono resource-list__id">{row.id}</span>
                 <div className="resource-list__actions">
+                  {type === 'registrations' && ['confirmed', 'attended'].includes(row.status) && (
+                    <Button size="sm" variant="secondary" disabled={Boolean(downloadingTicket)} onClick={() => downloadTicket(row)}>
+                      <Download size={16} /> {downloadingTicket === row.id ? 'Preparing…' : 'Download ticket'}
+                    </Button>
+                  )}
                   {['products', 'staff'].includes(type) && (
                     <Button
                       size="sm"

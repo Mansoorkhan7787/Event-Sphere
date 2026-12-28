@@ -104,6 +104,11 @@ export const crudController = (
       Model.countDocuments(filter),
     ])
     let records = data.map((item) => publicProfile(item, req, Model))
+    if (Model.modelName === 'EventRegistration' && data.length) {
+      const expos = await Expo.find({ _id: { $in: data.map((item) => item.expoId) } }).select('title')
+      const names = new Map(expos.map((expo) => [String(expo._id), expo.title]))
+      records = data.map((item) => ({ ...item.toJSON(), expoTitle: names.get(String(item.expoId)) || 'Expo unavailable' }))
+    }
     if (Model.modelName === 'ExhibitorApplication' && req.auth?.role === 'admin' && data.length) {
       const expos = await Expo.find({ _id: { $in: data.map((item) => item.expoId) } }).select('title')
       const names = new Map(expos.map((expo) => [String(expo._id), expo.title]))
