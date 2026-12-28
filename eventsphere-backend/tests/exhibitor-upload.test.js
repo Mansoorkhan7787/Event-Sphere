@@ -15,6 +15,19 @@ const auth = () => vi.spyOn(User, 'findById').mockResolvedValue({ _id: userId, r
 afterEach(() => vi.restoreAllMocks())
 
 describe('exhibitor uploads', () => {
+  it('stores a verified expo cover persistently for an admin', async () => {
+    vi.spyOn(User, 'findById').mockResolvedValue({ _id: userId, role: 'admin', isActive: true })
+    const create = vi.spyOn(UploadedFile, 'create').mockResolvedValue({ id: fileId, save: vi.fn().mockResolvedValue() })
+    const bytes = Buffer.from('89504e470d0a1a0a0102', 'hex')
+    const response = await request(app).post('/api/v1/uploads').set('Authorization', `Bearer ${token}`).field('category', 'expoCover').attach('file', bytes, { filename: 'expo.png', contentType: 'image/png' })
+    expect(response.status).toBe(201)
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ category: 'expoCover', storageProvider: 'mongodb', data: bytes, isPublic: true }))
+  })
+  it('does not allow an exhibitor to upload an expo cover', async () => {
+    auth()
+    const response = await request(app).post('/api/v1/uploads').set('Authorization', `Bearer ${token}`).field('category', 'expoCover').attach('file', Buffer.from('89504e470d0a1a0a0102', 'hex'), { filename: 'expo.png', contentType: 'image/png' })
+    expect(response.status).toBe(403)
+  })
   it('rejects a logo that does not belong to the applicant', async () => {
     vi.spyOn(UploadedFile, 'exists').mockResolvedValue(null)
     const next = vi.fn()

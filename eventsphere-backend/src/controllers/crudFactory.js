@@ -10,6 +10,7 @@ import { EventRegistration, SessionRegistration } from '../models/Registrations.
 import { Product } from '../models/Product.js'
 import { Expo } from '../models/Expo.js'
 import { ExhibitorProfile } from '../models/ExhibitorProfile.js'
+import { UploadedFile } from '../models/Technical.js'
 import { resourceSearch } from '../utils/resourceSearch.js'
 import { scheduledExpoStatus } from '../services/expoStatusService.js'
 import { scheduledSessionStatus } from '../services/sessionStatusService.js'
@@ -43,6 +44,13 @@ const safeFilter = (query, allowed = []) =>
 async function validateParentExpo(Model, input) {
   if (!['Session', 'Booth'].includes(Model.modelName) || input.expoId === undefined) return
   if (!(await Expo.exists({ _id: input.expoId }))) throw notFound('Expo')
+}
+
+async function validateExpoCover(Model, input, userId) {
+  if (Model.modelName !== 'Expo' || input.coverImageUrl === undefined || input.coverImageUrl === '') return
+  const match = typeof input.coverImageUrl === 'string' && /^\/api\/v1\/uploads\/([a-f\d]{24})$/i.exec(input.coverImageUrl)
+  if (!match || !(await UploadedFile.exists({ _id: match[1], ownerId: userId, category: 'expoCover', isPublic: true })))
+    throw badRequest('Please upload a valid expo image.', 'INVALID_EXPO_IMAGE')
 }
 
 async function validateTiming(Model, input, id) {
@@ -206,6 +214,7 @@ export const crudController = (
     if (Model.modelName === 'Booth' && (req.body.allocatedExhibitorId !== undefined || (req.body.status && !['available', 'unavailable'].includes(req.body.status))))
       throw badRequest('Booth allocation must be managed through the reservation workflow.')
     await validateParentExpo(Model, req.body)
+    await validateExpoCover(Model, req.body, req.auth.userId)
     await validateTiming(Model, req.body)
     if (Model.modelName === 'Session' && req.body.startTime && req.body.endTime)
       req.body.status = scheduledSessionStatus(req.body)
@@ -234,6 +243,7 @@ export const crudController = (
       }
     }
     await validateParentExpo(Model, req.body)
+    await validateExpoCover(Model, req.body, req.auth.userId)
     await validateTiming(Model, req.body, req.params.id)
     if (Model.modelName === 'Session') {
       const existing = await Model.findById(req.params.id)

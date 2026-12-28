@@ -8,8 +8,10 @@ import { asyncHandler } from '../utils/asyncHandler.js'
 import { uploadPublicMedia } from '../services/cloudinaryService.js'
 
 export const uploadFile = asyncHandler(async (req, res) => {
-  if (['avatar', 'companyLogo', 'applicationDocument'].includes(req.body.category)) {
+  if (['avatar', 'companyLogo', 'expoCover', 'applicationDocument'].includes(req.body.category)) {
     try {
+      if (req.body.category === 'expoCover' && req.auth.role !== 'admin')
+        throw forbidden('Only organizers can upload expo images.')
       const data = await fs.readFile(req.file.path)
       const extension = path.extname(req.file.originalname).toLowerCase()
       const png = data.length >= 8 && data.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))

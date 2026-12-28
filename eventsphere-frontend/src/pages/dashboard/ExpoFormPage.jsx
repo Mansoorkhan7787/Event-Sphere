@@ -1,9 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { ImagePlus } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button, EmptyState, PageHeader } from '../../components/ui'
 import { eventService } from '../../services'
+import { apiClient } from '../../api/axiosClient'
+import { mediaUrl } from '../../utils/mediaUrl'
 
 const dateValue = (value) => (value ? new Date(value).toISOString().slice(0, 10) : '')
 const todayInZone = (timeZone = 'Asia/Karachi') => {
@@ -18,6 +21,9 @@ export function ExpoFormPage({ edit = false }) {
   const navigate = useNavigate()
   const client = useQueryClient()
   const [formError, setFormError] = useState('')
+  const [coverFile, setCoverFile] = useState(null)
+  const [coverPreview, setCoverPreview] = useState('')
+  useEffect(() => () => { if (coverPreview) URL.revokeObjectURL(coverPreview) }, [coverPreview])
   const query = useQuery({
     queryKey: ['event', eventId],
     queryFn: () => eventService.getById(eventId),
@@ -32,8 +38,15 @@ export function ExpoFormPage({ edit = false }) {
     onInput: (e) => e.currentTarget.setCustomValidity(''),
   })
   const save = useMutation({
-    mutationFn: (payload) =>
-      edit ? eventService.update(eventId, payload) : eventService.create(payload),
+    mutationFn: async (payload) => {
+      if (coverFile) {
+        const upload = new FormData()
+        upload.append('category', 'expoCover')
+        upload.append('file', coverFile)
+        payload.coverImageUrl = (await apiClient.post('/uploads', upload)).data.url
+      }
+      return edit ? eventService.update(eventId, payload) : eventService.create(payload)
+    },
     onSuccess: (response) => {
       client.invalidateQueries({ queryKey: ['resources', 'events'] })
       client.invalidateQueries({ queryKey: ['dashboard'] })
@@ -67,6 +80,15 @@ export function ExpoFormPage({ edit = false }) {
   const submit = (e) => {
     e.preventDefault()
     const values = Object.fromEntries(new FormData(e.currentTarget))
+    delete values.coverImage
+    if (coverFile && (!['image/png', 'image/jpeg', 'image/webp'].includes(coverFile.type) || !/\.(png|jpe?g|webp)$/i.test(coverFile.name))) {
+      setFormError('Expo image must be PNG, JPG, JPEG or WebP.')
+      return
+    }
+    if (coverFile?.size > 5 * 1024 * 1024) {
+      setFormError('Expo image must be 5 MB or smaller.')
+      return
+    }
     const slug = edit
       ? event.slug
       : values.title
@@ -162,6 +184,13 @@ export function ExpoFormPage({ edit = false }) {
                   placeholder="Tell visitors what to expect at your expo."
                   defaultValue={event?.description}
                 />
+              </label>
+              <label className="expo-cover-upload">
+                <span>Expo image <small>(optional)</small></span>
+                <span className="expo-cover-upload__body">
+                  {coverPreview || event?.coverImageUrl ? <img src={coverPreview || mediaUrl(event.coverImageUrl)} alt="Expo image preview" /> : <span className="expo-cover-upload__placeholder"><ImagePlus size={25} aria-hidden="true" /></span>}
+                  <span><input name="coverImage" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" onChange={(e) => { const file = e.target.files?.[0] || null; setCoverFile(file); setCoverPreview(file ? URL.createObjectURL(file) : '') }} /><small>PNG, JPG, JPEG or WebP, up to 5 MB. A landscape image works best.</small></span>
+                </span>
               </label>
               <div className="field-row">
                 <label>

@@ -1,8 +1,12 @@
 import { CalendarDays, MapPin } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { StatusBadge } from './ui'
+import { useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Modal, StatusBadge } from './ui'
+import { mediaUrl } from '../utils/mediaUrl'
 
 export function EventCard({ event, compact = false }) {
+  const [showDescription, setShowDescription] = useState(false)
   return (
     <article
       className={`event-card ${compact ? 'event-card--compact' : ''}`}
@@ -10,8 +14,9 @@ export function EventCard({ event, compact = false }) {
     >
       <div className="event-card__media">
         <img
-          src={event.image}
-          alt="Professional attendees at a contemporary exhibition"
+          src={mediaUrl(event.image || '/favicon.svg')}
+          alt={`${event.title} expo`}
+          onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/favicon.svg' }}
           loading="lazy"
         />
         <div className="event-card__overlay" />
@@ -24,7 +29,8 @@ export function EventCard({ event, compact = false }) {
           {event.date}
         </p>
         <h3>{event.title}</h3>
-        <p>{event.description}</p>
+        <p className="event-card__description">{event.description}</p>
+        {event.description && <button type="button" className="event-card__show-more" aria-label={`Show more about ${event.title}`} onClick={() => setShowDescription(true)}>Show more</button>}
         <div className="event-card__meta">
           <span>
             <MapPin size={15} />
@@ -36,6 +42,11 @@ export function EventCard({ event, compact = false }) {
           View expo details
         </Link>
       </div>
+      {showDescription && createPortal(
+        <Modal open title={event.title} onClose={() => setShowDescription(false)}>
+          <p className="event-card__full-description">{event.description}</p>
+        </Modal>, document.body,
+      )}
     </article>
   )
 }

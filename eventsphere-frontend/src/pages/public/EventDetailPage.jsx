@@ -9,6 +9,7 @@ import { eventService, exhibitorService, registrationService, sessionService } f
 import { env } from '../../config/env'
 import { PublicFloorPlan as FloorPlan } from '../../features/floorplan/PublicFloorPlan'
 import { useAppStore } from '../../stores/useAppStore'
+import { mediaUrl } from '../../utils/mediaUrl'
 
 export function EventDetailPage() {
   const { eventId } = useParams()
@@ -84,7 +85,7 @@ export function EventDetailPage() {
   return (
     <article className="event-detail">
       <header className="event-detail__hero">
-        <img src={event.image} alt="Contemporary industry expo" />
+        <img src={mediaUrl(event.image)} alt={`${event.title} expo`} />
         <div className="event-detail__veil" />
         <div className="event-detail__content">
           <div>

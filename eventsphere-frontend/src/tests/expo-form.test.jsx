@@ -5,10 +5,12 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ExpoFormPage } from '../pages/dashboard/ExpoFormPage'
 import { eventService } from '../services'
+import { apiClient } from '../api/axiosClient'
 
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 function renderForm() {
@@ -38,6 +40,24 @@ async function completeForm(user) {
 }
 
 describe('expo creation', () => {
+  it('uploads a selected cover and saves its URL with the expo', async () => {
+    const originalUrl = globalThis.URL
+    class TestUrl extends originalUrl {}
+    TestUrl.createObjectURL = vi.fn(() => 'blob:expo-cover')
+    TestUrl.revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', TestUrl)
+    const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ data: { url: '/api/v1/uploads/507f1f77bcf86cd799439012' } })
+    const create = vi.spyOn(eventService, 'create').mockResolvedValue({ data: { id: 'example' } })
+    const user = userEvent.setup()
+    renderForm()
+    await completeForm(user)
+    await user.upload(screen.getByLabelText(/Expo image/), new File(['png'], 'expo.png', { type: 'image/png' }))
+    expect(screen.getByRole('img', { name: 'Expo image preview' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Create expo' }))
+    expect(await screen.findByRole('heading', { name: 'Expo saved' })).toBeInTheDocument()
+    expect(post.mock.calls[0][1].get('category')).toBe('expoCover')
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ coverImageUrl: '/api/v1/uploads/507f1f77bcf86cd799439012' }))
+  })
   it('creates an expo with its selected details', async () => {
     const create = vi.spyOn(eventService, 'create').mockResolvedValue({ data: { id: 'example' } })
     const user = userEvent.setup()
