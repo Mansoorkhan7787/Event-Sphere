@@ -208,7 +208,7 @@ export const eventExhibitorProducts = asyncHandler(async (req, res) => {
 export const globalEvents = asyncHandler(async (req, res) => {
   const page = Math.max(parseInt(req.query.page, 10) || 1, 1)
   const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 12, 1), 100)
-  const statuses = ['published', 'ongoing', 'completed']
+  const statuses = ['published', 'ongoing']
   const filter = { status: { $in: statuses } }
   if (typeof req.query.status === 'string' && req.query.status)
     filter.status = { $in: statuses.includes(req.query.status) ? [req.query.status] : [] }

@@ -98,6 +98,16 @@ describe('event catalogue', () => {
     )
     expect(String(find.mock.calls[0][0].exhibitorId)).toBe(exhibitorId)
   })
+  it('shows only published and ongoing expos in discovery', async () => {
+    const find = vi.spyOn(Expo, 'find').mockImplementation(() => ({ ...pageChain([]), distinct: vi.fn().mockResolvedValue([]) }))
+    vi.spyOn(Expo, 'countDocuments').mockResolvedValue(0)
+    const response = await request(createApp()).get('/api/v1/catalogue/events')
+    expect(response.status).toBe(200)
+    expect(find.mock.calls[0][0].status).toEqual({ $in: ['published', 'ongoing'] })
+    const completed = await request(createApp()).get('/api/v1/catalogue/events?status=completed')
+    expect(completed.status).toBe(200)
+    expect(find.mock.calls[3][0].status).toEqual({ $in: [] })
+  })
   it('filters and paginates public expos without exposing drafts', async () => {
     const find = vi
       .spyOn(Expo, 'find')

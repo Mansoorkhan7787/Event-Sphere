@@ -6,6 +6,8 @@ import { env } from '../src/config/env.js'
 import { User } from '../src/models/User.js'
 import { Expo } from '../src/models/Expo.js'
 import { EventRegistration } from '../src/models/Registrations.js'
+import { ExhibitorApplication } from '../src/models/ExhibitorApplication.js'
+import { ExhibitorProfile } from '../src/models/ExhibitorProfile.js'
 import { historyCutoff } from '../src/utils/eventDates.js'
 
 const app = createApp()
@@ -39,12 +41,11 @@ describe('event history', () => {
     const pipeline = aggregate.mock.calls[0][0]
     expect(String(pipeline[0].$match.attendeeId)).toBe(userId)
     expect(pipeline[0].$match.status.$in).toEqual(['confirmed', 'attended'])
-    expect(pipeline[3].$match['expo.endDate'].$lt).toEqual(historyCutoff())
-    expect(pipeline[3].$match['expo.status'].$in).not.toContain('cancelled')
+    expect(pipeline[3].$match['expo.status']).toBe('completed')
     expect(pipeline.at(-1).$facet.data[0].$skip).toBe(12)
     expect(response.body.pagination.total).toBe(1)
   })
-  it('shows ended expos to administrators and forbids exhibitors', async () => {
+  it('shows completed expos to administrators and approved exhibitor participation to exhibitors', async () => {
     const user = vi
       .spyOn(User, 'findById')
       .mockResolvedValue({ _id: userId, role: 'admin', isActive: true })
@@ -53,12 +54,18 @@ describe('event history', () => {
       (await request(app).get('/api/v1/history/events').set('Authorization', `Bearer ${token}`))
         .status,
     ).toBe(200)
-    expect(aggregate.mock.calls[0][0][0].$match.endDate.$lt).toEqual(historyCutoff())
+    expect(aggregate.mock.calls[0][0][0].$match.status).toBe('completed')
+    const profileId = '507f1f77bcf86cd799439013'
+    vi.spyOn(ExhibitorProfile, 'findOne').mockReturnValue({ select: vi.fn().mockResolvedValue({ _id: profileId }) })
+    const applications = vi.spyOn(ExhibitorApplication, 'aggregate').mockResolvedValue([{ data: [], count: [] }])
     user.mockResolvedValue({ _id: userId, role: 'exhibitor', isActive: true })
     expect(
       (await request(app).get('/api/v1/history/events').set('Authorization', `Bearer ${token}`))
         .status,
-    ).toBe(403)
+    ).toBe(200)
+    const pipeline = applications.mock.calls[0][0]
+    expect(pipeline[0].$match).toEqual({ exhibitorId: profileId, status: 'approved' })
+    expect(pipeline[3].$match['expo.status']).toBe('completed')
   })
   it('does not register attendees for an event after its final date', async () => {
     vi.spyOn(User, 'findById').mockResolvedValue({ _id: userId, role: 'attendee', isActive: true })

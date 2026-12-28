@@ -58,6 +58,7 @@ suite('event history with MongoDB', () => {
       const expo = await Expo.create({
         ...base,
         title,
+        status: offset < 0 ? 'completed' : 'published',
         slug: `history-test-${randomUUID()}`,
         startDate: endDate,
         endDate,

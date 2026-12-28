@@ -54,6 +54,7 @@ const menu = {
   exhibitor: [
     ['Overview', '/exhibitor/dashboard', LayoutDashboard],
     ['Discover expos', '/exhibitor/events', CalendarDays],
+    ['Event history', '/exhibitor/history', Archive],
     ['Applications', '/exhibitor/applications', ClipboardCheck],
     ['My booths', '/exhibitor/booths', Boxes],
     ['Products', '/exhibitor/products', Package],

@@ -36,6 +36,7 @@ export function EventsPage({ portal = false }) {
                   )) &&
                 (!category || event.category === category) &&
                 (!city || event.city === city) &&
+                ['published', 'ongoing'].includes(event.status) &&
                 (!status || event.status === status),
             )
             .sort((a, b) =>
@@ -128,7 +129,6 @@ export function EventsPage({ portal = false }) {
             <option value="">All statuses</option>
             <option value="published">Published</option>
             <option value="ongoing">Ongoing</option>
-            <option value="completed">Completed</option>
           </select>
         </label>
         <label>

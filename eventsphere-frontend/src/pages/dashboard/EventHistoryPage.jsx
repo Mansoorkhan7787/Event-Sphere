@@ -13,11 +13,11 @@ const date = (value) =>
       )
     : 'Date unavailable'
 
-export function EventHistoryPage({ admin = false }) {
+export function EventHistoryPage({ admin = false, exhibitor = false }) {
   const [page, setPage] = useState(1)
   const userId = useAppStore((state) => state.currentUser?.id)
   const history = useQuery({
-    queryKey: ['event-history', userId, admin ? 'admin' : 'attendee', page],
+    queryKey: ['event-history', userId, admin ? 'admin' : exhibitor ? 'exhibitor' : 'attendee', page],
     queryFn: () => apiClient.get('/history/events', { params: { page, limit: 12 } }),
   })
   const entries = history.data?.data || []
@@ -29,8 +29,8 @@ export function EventHistoryPage({ admin = false }) {
         title="Event history"
         description={
           admin
-            ? 'Browse expos whose final date has passed.'
-            : 'Your confirmed or attended events appear here after their final date has passed.'
+            ? 'Browse all completed expos.'
+            : exhibitor ? 'Your approved expo participation appears here when the expo is completed.' : 'Your confirmed or attended events appear here when the expo is completed.'
         }
       />
       {history.isLoading ? (
@@ -49,13 +49,13 @@ export function EventHistoryPage({ admin = false }) {
           title="No past events yet"
           description={
             admin
-              ? 'Events will appear here after their final date.'
-              : 'When an event you registered for has ended, you will find it here.'
+              ? 'Completed expos will appear here.'
+              : exhibitor ? 'Your approved expos will appear here once completed.' : 'When an event you registered for is completed, you will find it here.'
           }
           action={
             <Link
               className="button button--secondary"
-              to={admin ? '/admin/events' : '/attendee/events'}
+              to={admin ? '/admin/events' : exhibitor ? '/exhibitor/events' : '/attendee/events'}
             >
               {admin ? 'View expos' : 'Discover expos'}
             </Link>
@@ -97,7 +97,7 @@ export function EventHistoryPage({ admin = false }) {
                   <small>
                     {admin
                       ? `${event.registrationCount ?? 0} registrations`
-                      : `Registration: ${event.registrationNumber}`}
+                      : exhibitor ? 'Approved participation' : `Registration: ${event.registrationNumber}`}
                   </small>
                   <Link
                     className="text-link"

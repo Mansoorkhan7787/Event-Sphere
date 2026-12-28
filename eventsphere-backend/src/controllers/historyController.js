@@ -1,21 +1,25 @@
 import mongoose from 'mongoose'
 import { Expo } from '../models/Expo.js'
 import { EventRegistration } from '../models/Registrations.js'
+import { ExhibitorApplication } from '../models/ExhibitorApplication.js'
+import { ExhibitorProfile } from '../models/ExhibitorProfile.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { sendSuccess } from '../utils/apiResponse.js'
-import { historyCutoff } from '../utils/eventDates.js'
 
 export const eventHistory = asyncHandler(async (req, res) => {
   const page = Math.max(parseInt(req.query.page, 10) || 1, 1)
   const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 100)
-  const cutoff = historyCutoff()
   const attendee = req.auth.role === 'attendee'
-  const stages = attendee
+  const exhibitor = req.auth.role === 'exhibitor'
+  const profile = exhibitor ? await ExhibitorProfile.findOne({ userId: req.auth.userId }).select('_id') : null
+  if (exhibitor && !profile) return sendSuccess(res, { data: [], pagination: { page, limit, total: 0, pages: 0 } })
+  const stages = attendee || exhibitor
     ? [
         {
           $match: {
-            attendeeId: new mongoose.Types.ObjectId(req.auth.userId),
-            status: { $in: ['confirmed', 'attended'] },
+            ...(attendee
+              ? { attendeeId: new mongoose.Types.ObjectId(req.auth.userId), status: { $in: ['confirmed', 'attended'] } }
+              : { exhibitorId: profile._id, status: 'approved' }),
           },
         },
         {
@@ -29,8 +33,7 @@ export const eventHistory = asyncHandler(async (req, res) => {
         { $unwind: '$expo' },
         {
           $match: {
-            'expo.endDate': { $lt: cutoff },
-            'expo.status': { $in: ['published', 'ongoing', 'completed'] },
+            'expo.status': 'completed',
           },
         },
         {
@@ -51,8 +54,7 @@ export const eventHistory = asyncHandler(async (req, res) => {
     : [
         {
           $match: {
-            endDate: { $lt: cutoff },
-            status: { $in: ['published', 'ongoing', 'completed', 'cancelled'] },
+            status: 'completed',
           },
         },
         {
@@ -79,7 +81,7 @@ export const eventHistory = asyncHandler(async (req, res) => {
       },
     },
   )
-  const [result] = await (attendee ? EventRegistration : Expo).aggregate(stages)
+  const [result] = await (attendee ? EventRegistration : exhibitor ? ExhibitorApplication : Expo).aggregate(stages)
   const total = result?.count?.[0]?.total || 0
   sendSuccess(res, {
     data: result?.data || [],
