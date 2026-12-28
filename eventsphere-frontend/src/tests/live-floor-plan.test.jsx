@@ -1,12 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { LiveFloorPlan } from '../pages/dashboard/LivePlanning'
-import { boothService } from '../services'
+import { boothService, eventService } from '../services'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
+beforeEach(() => { vi.spyOn(eventService, 'getById').mockResolvedValue({ data: { status: 'published' } }) })
 
 function renderPlan(mode = 'admin') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -47,6 +48,7 @@ it('opens the booth form, scrolls to it, and focuses the booth number', async ()
   Element.prototype.scrollIntoView = scroll
   try {
     renderPlan()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add booth' })).toBeEnabled())
     await userEvent.click(screen.getByRole('button', { name: 'Add booth' }))
     expect(screen.getByRole('heading', { name: 'Add booth' })).toBeInTheDocument()
     expect(screen.getByLabelText('Booth number')).toHaveFocus()
@@ -54,4 +56,13 @@ it('opens the booth form, scrolls to it, and focuses the booth number', async ()
   } finally {
     Element.prototype.scrollIntoView = previous
   }
+})
+
+it('does not allow adding booths to a completed expo', async () => {
+  eventService.getById.mockResolvedValue({ data: { status: 'completed' } })
+  vi.spyOn(boothService, 'getByEvent').mockResolvedValue({ data: [] })
+  vi.spyOn(boothService, 'getPendingReservations').mockResolvedValue({ data: [] })
+  renderPlan()
+  expect(await screen.findByText(/new booths cannot be added/i)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Add booth' })).toBeDisabled()
 })

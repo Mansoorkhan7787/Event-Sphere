@@ -46,6 +46,16 @@ async function validateParentExpo(Model, input) {
   if (!(await Expo.exists({ _id: input.expoId }))) throw notFound('Expo')
 }
 
+async function validateExpoAcceptsNewItems(Model, input) {
+  if (!['Session', 'Booth'].includes(Model.modelName) || !input.expoId) return
+  const expo = await Expo.findById(input.expoId)
+  if (!expo) throw notFound('Expo')
+  const hasEnded = expo.status === 'completed' ||
+    (['published', 'ongoing'].includes(expo.status) && scheduledExpoStatus(expo) === 'completed')
+  if (hasEnded)
+    throw conflict('New sessions and booths cannot be added to a completed expo.', 'EXPO_COMPLETED')
+}
+
 async function validateExpoCover(Model, input, userId) {
   if (Model.modelName !== 'Expo' || input.coverImageUrl === undefined || input.coverImageUrl === '') return
   const match = typeof input.coverImageUrl === 'string' && /^\/api\/v1\/uploads\/([a-f\d]{24})$/i.exec(input.coverImageUrl)
@@ -214,6 +224,7 @@ export const crudController = (
     if (Model.modelName === 'Booth' && (req.body.allocatedExhibitorId !== undefined || (req.body.status && !['available', 'unavailable'].includes(req.body.status))))
       throw badRequest('Booth allocation must be managed through the reservation workflow.')
     await validateParentExpo(Model, req.body)
+    await validateExpoAcceptsNewItems(Model, req.body)
     await validateExpoCover(Model, req.body, req.auth.userId)
     await validateTiming(Model, req.body)
     if (Model.modelName === 'Session' && req.body.startTime && req.body.endTime)

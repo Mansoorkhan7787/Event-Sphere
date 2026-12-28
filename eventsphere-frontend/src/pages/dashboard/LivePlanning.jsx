@@ -18,6 +18,7 @@ export function SessionEditor({ admin }) {
   const client = useQueryClient()
   const [editing, setEditing] = useState(null)
   const [open, setOpen] = useState(false)
+  const [sessionError, setSessionError] = useState('')
   const [openedAt, setOpenedAt] = useState(() => new Date())
   const expoQuery = useQuery({
     queryKey: ['event', eventId],
@@ -25,6 +26,7 @@ export function SessionEditor({ admin }) {
     enabled: Boolean(eventId) && admin,
   })
   const expo = expoQuery.data?.data
+  const completedExpo = expo?.status === 'completed'
   const expoStart = expo?.startDate?.slice(0, 10)
   const expoEnd = expo?.endDate?.slice(0, 10)
   const zone = expo?.timeZone || 'Asia/Karachi'
@@ -84,7 +86,7 @@ export function SessionEditor({ admin }) {
       setEditing(null)
       toast.success('Session saved')
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => setSessionError(error.message || 'Unable to save this session.'),
   })
   const remove = useMutation({
     mutationFn: (id) => apiClient.delete(`/sessions/${id}`),
@@ -102,8 +104,10 @@ export function SessionEditor({ admin }) {
         actions={
           admin && (
             <Button
+              disabled={!expo || expoQuery.isError || completedExpo}
               onClick={() => {
                 setEditing(null)
+                setSessionError('')
                 setOpenedAt(new Date())
                 setOpen(true)
               }}
@@ -113,18 +117,20 @@ export function SessionEditor({ admin }) {
           )
         }
       />
-      {open && (
+      {admin && completedExpo && <p className="expo-closed-notice" role="status">This expo is complete. New sessions cannot be added.</p>}
+      {open && (editing || !completedExpo) && (
         <form
           key={editing?.id || 'new'}
           className="support-form"
           onSubmit={(e) => {
             e.preventDefault()
+            setSessionError('')
             save.mutate(e.currentTarget)
           }}
         >
           <h2>{editing ? 'Edit session' : 'New session'}</h2>
-          {expo && <p>Session dates must be between {expoStart} and {expoEnd} ({zone}). Times use your device's time zone.</p>}
           {expoQuery.isError && <p role="alert">Unable to load expo dates. Please reload and try again.</p>}
+          {sessionError && <p className="expo-editor__error" role="alert">{sessionError}</p>}
           <label>
             <span>Title</span>
             <input name="title" required defaultValue={editing?.title} />
@@ -158,6 +164,8 @@ export function SessionEditor({ admin }) {
                 required
                 min={!editing && deviceMatchesExpo && expoStart ? `${expoStart > today ? expoStart : today}T00:00` : undefined}
                 max={!editing && deviceMatchesExpo && expoEnd ? `${expoEnd}T23:59` : undefined}
+                onInvalid={(e) => { if (e.currentTarget.validity.rangeUnderflow || e.currentTarget.validity.rangeOverflow) { const message = 'Session date must be within the expo dates and not before today.'; e.currentTarget.setCustomValidity(message); setSessionError(message) } }}
+                onInput={(e) => { e.currentTarget.setCustomValidity(''); setSessionError('') }}
                 defaultValue={localDate(editing?.startTime)}
               />
             </label>
@@ -169,6 +177,8 @@ export function SessionEditor({ admin }) {
                 required
                 min={!editing && deviceMatchesExpo && expoStart ? `${expoStart > today ? expoStart : today}T00:00` : undefined}
                 max={!editing && deviceMatchesExpo && expoEnd ? `${expoEnd}T23:59` : undefined}
+                onInvalid={(e) => { if (e.currentTarget.validity.rangeUnderflow || e.currentTarget.validity.rangeOverflow) { const message = 'Session date must be within the expo dates and not before today.'; e.currentTarget.setCustomValidity(message); setSessionError(message) } }}
+                onInput={(e) => { e.currentTarget.setCustomValidity(''); setSessionError('') }}
                 defaultValue={localDate(editing?.endTime)}
               />
             </label>
@@ -241,6 +251,7 @@ export function SessionEditor({ admin }) {
                     variant="secondary"
                     onClick={() => {
                       setEditing(session)
+                      setSessionError('')
                       setOpenedAt(new Date())
                       setOpen(true)
                     }}
@@ -279,6 +290,13 @@ export function LiveFloorPlan({ mode }) {
   const [selected, setSelected] = useState(null)
   const boothFormRef = useRef(null)
   const boothNumberRef = useRef(null)
+  const expoQuery = useQuery({
+    queryKey: ['event', eventId],
+    queryFn: () => eventService.getById(eventId),
+    enabled: mode === 'admin' && Boolean(eventId),
+  })
+  const expo = expoQuery.data?.data
+  const completedExpo = expo?.status === 'completed'
   useEffect(() => {
     if (!selected || mode !== 'admin') return
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -339,8 +357,10 @@ export function LiveFloorPlan({ mode }) {
         eyebrow="Floor plan"
         title="Booth layout"
         description="Select a booth to inspect its position and availability."
-        actions={mode === 'admin' && <Button onClick={() => setSelected({})}>Add booth</Button>}
+        actions={mode === 'admin' && <Button disabled={!expo || expoQuery.isError || completedExpo} onClick={() => setSelected({})}>Add booth</Button>}
       />
+      {mode === 'admin' && completedExpo && <p className="expo-closed-notice" role="status">This expo is complete. New booths cannot be added.</p>}
+      {mode === 'admin' && expoQuery.isError && <p role="alert">Unable to load expo details. Please reload and try again.</p>}
       {query.isLoading && <p role="status">Loading the floor plan…</p>}
       {query.isError && (
         <EmptyState
@@ -414,10 +434,10 @@ export function LiveFloorPlan({ mode }) {
           </tbody>
         </table>
         </div> : !query.isLoading && !query.isError ? (
-          <div className="floorplan-list__empty"><strong>No booths added yet</strong><p>{mode === 'admin' ? 'Add a booth to start building your floor plan.' : 'Booths will appear here when the organizer adds them.'}</p></div>
+          <div className="floorplan-list__empty"><strong>No booths added yet</strong><p>{mode === 'admin' ? completedExpo ? 'No booths were added to this completed expo.' : 'Add a booth to start building your floor plan.' : 'Booths will appear here when the organizer adds them.'}</p></div>
         ) : null}
       </section>
-      {selected && mode === 'admin' && (
+      {selected && mode === 'admin' && (selected.id || !completedExpo) && (
         <form
           key={selected.id || 'new'}
           className="support-form floorplan-booth-form"

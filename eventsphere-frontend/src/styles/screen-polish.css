@@ -770,3 +770,4 @@ a.notification-open:hover strong, a.notification-open:focus-visible strong { col
 .event-card__meta { margin-top: auto; }
 .event-card__full-description { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
 @media (max-width: 520px) { .expo-cover-upload__body { align-items: flex-start; flex-direction: column; } }
+.expo-closed-notice { padding: 14px 16px; margin: 0 0 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text-muted); line-height: 1.5; }
